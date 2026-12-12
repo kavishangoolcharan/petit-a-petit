@@ -1,6 +1,6 @@
 // Offline support: every app file is cached on install, so the app opens with no connection.
 // Bump VERSION whenever any file changes so phones pick up the update.
-const VERSION = 'pap-v2';
+const VERSION = 'pap-v3';
 const FILES = [
   './',
   './index.html',
@@ -32,7 +32,8 @@ const FILES = [
 ];
 
 self.addEventListener('install', (e) => {
-  e.waitUntil(caches.open(VERSION).then((c) => c.addAll(FILES)).then(() => self.skipWaiting()));
+  // cache: 'reload' skips the browser's HTTP cache, so an update never stores stale files.
+  e.waitUntil(caches.open(VERSION).then((c) => c.addAll(FILES.map((f) => new Request(f, { cache: 'reload' })))).then(() => self.skipWaiting()));
 });
 
 self.addEventListener('activate', (e) => {
@@ -46,7 +47,7 @@ self.addEventListener('fetch', (e) => {
   if (e.request.method !== 'GET' || url.origin !== location.origin) return; // YouTube etc. go straight to the network
   e.respondWith(
     caches.match(e.request, { ignoreSearch: true }).then((hit) => {
-      const fresh = fetch(e.request).then((res) => {
+      const fresh = fetch(e.request, { cache: 'no-cache' }).then((res) => {
         if (res.ok) {
           const copy = res.clone();
           caches.open(VERSION).then((c) => c.put(e.request, copy));

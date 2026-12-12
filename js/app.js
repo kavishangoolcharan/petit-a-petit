@@ -110,5 +110,15 @@ window.addEventListener('hashchange', route);
 route();
 
 if ('serviceWorker' in navigator && location.protocol !== 'file:') {
+  const hadController = !!navigator.serviceWorker.controller;
   navigator.serviceWorker.register('./sw.js').catch(() => { /* offline mode unavailable */ });
+  // When an update finishes installing, switch to it right away unless you're mid-lesson or mid-drill.
+  let switched = false;
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (!hadController || switched) return;
+    switched = true;
+    const busy = /^#\/(learn|practice|watch)\/./.test(location.hash) || location.hash.startsWith('#/review');
+    if (busy) toast('An update is ready. It will apply the next time you open the app.');
+    else location.reload();
+  });
 }
