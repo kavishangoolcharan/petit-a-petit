@@ -1,0 +1,159 @@
+import { h, header, toast, sheet } from '../ui.js';
+import { state, save, replaceState, resetAll, dayKey } from '../store.js';
+import { knownWords, coverage } from '../srs.js';
+import { frVoices, onVoices, speak, canSpeak, canListen } from '../speech.js';
+import { VOCAB } from '../data/vocab.js';
+
+export function meView(root) {
+  root.append(header('Moi', { sub: 'Progress & settings' }));
+  const s = state.settings;
+
+  // --- progress: last 14 days
+  const days = [];
+  for (let i = 13; i >= 0; i--) {
+    const k = dayKey(Date.now() - i * 864e5);
+    const l = state.log[k] || {};
+    days.push({ k, n: (l.rev || 0) + (l.newR || 0) + (l.newP || 0), extra: (l.scenes || 0) + (l.practice || 0) });
+  }
+  const max = Math.max(10, ...days.map((d) => d.n));
+  const cards = Object.values(state.cards);
+  const known = knownWords();
+  root.append(h('section', { class: 'card-sec' },
+    h('h3', null, 'Last two weeks'),
+    h('div', { class: 'spark', role: 'img', 'aria-label': 'Cards studied per day, last 14 days' }, days.map((d) => h('div', { class: 'spark-col', title: `${d.k}: ${d.n} cards` },
+      h('span', { class: `spark-bar ${d.extra ? 'extra' : ''}`, style: { height: `${Math.max(d.n ? 6 : 2, (d.n / max) * 100)}%` } })))),
+    h('div', { class: 'stats' },
+      stat(known, 'words learned'),
+      stat(`≈${Math.round(coverage(known) * 100)}%`, 'of everyday speech'),
+      stat(cards.filter((c) => c.state === 'learning' || c.state === 'relearning').length, 'in learning'),
+      stat(`${state.nextNew}/${VOCAB.length}`, 'core words reached'))));
+
+  // --- settings
+  const sec = h('section', { class: 'card-sec settings' }, h('h3', null, 'Learning'));
+  sec.append(choice('New words per day', [5, 10, 15, 20, 30], s.newPerDay, (v) => { s.newPerDay = v; }),
+    choice('How well you want to remember', [[0.8, '80%'], [0.85, '85%'], [0.9, '90%'], [0.95, '95%']], s.retention, (v) => { s.retention = v; },
+      'Higher means more frequent reviews. 90% is a good balance.'),
+    toggle('Also practise English → French', s.production, (v) => { s.production = v; }, 'After a word sticks, you also get a card asking you to produce it in French.'),
+    toggle('Type my answers on English → French cards', s.typeAnswers, (v) => { s.typeAnswers = v; }),
+    toggle('Play audio automatically', s.autoplay, (v) => { s.autoplay = v; }),
+    toggle('Count accent mistakes as half right', s.lenientAccents, (v) => { s.lenientAccents = v; }));
+  root.append(sec);
+
+  const voiceSec = h('section', { class: 'card-sec settings' }, h('h3', null, 'Voice'));
+  voiceSec.append(choice('Accent', [['fr-CA', 'Canada'], ['fr-FR', 'France']], s.accent, (v) => { s.accent = v; s.voice = ''; renderVoices(); }),
+    choice('Speaking speed', [[0.75, 'Slow'], [0.95, 'Normal'], [1.1, 'Fast']], s.rate, (v) => { s.rate = v; speak('Bonjour, comment ça va ?'); }));
+  const voiceBox = h('div', { class: 'voice-box' });
+  voiceSec.append(voiceBox);
+  root.append(voiceSec);
+  function renderVoices() {
+    const all = frVoices();
+    voiceBox.replaceChildren();
+    if (!canSpeak) { voiceBox.append(h('p', { class: 'note' }, "This browser can't speak. Audio needs a browser with text-to-speech, like Chrome or Safari.")); return; }
+    if (!all.length) {
+      voiceBox.append(h('p', { class: 'note' }, 'No French voice found on this device yet. On Android: Settings › System › Languages › Text-to-speech › install French. On iPhone: Settings › Accessibility › Spoken Content › Voices › French.'));
+      return;
+    }
+    const sel = h('select', { class: 'select', 'aria-label': 'Voice' },
+      h('option', { value: '' }, 'Automatic'),
+      all.map((v) => h('option', { value: v.voiceURI, selected: v.voiceURI === s.voice || null }, `${v.name} (${v.lang})`)));
+    sel.onchange = () => { s.voice = sel.value; save(); speak('Bonjour ! Je suis ta voix française.'); };
+    voiceBox.append(h('label', { class: 'set-row col' }, h('span', null, 'Voice'), sel),
+      h('button', { class: 'btn ghost small', onclick: () => speak('Bonjour ! Je suis ta voix française.') }, 'Test voice'));
+  }
+  renderVoices();
+  const off = onVoices(renderVoices);
+
+  // --- saved cards
+  const customSec = h('section', { class: 'card-sec' }, h('h3', null, `Saved phrases (${state.custom.length})`));
+  if (!state.custom.length) customSec.append(h('p', { class: 'muted small' }, 'Words and sentences you save from scenes and videos show up here.'));
+  for (const c of [...state.custom].reverse().slice(0, 50)) {
+    customSec.append(h('button', { class: 'saved-row', onclick: () => editCustom(c) },
+      h('span', { class: 'fr' }, c.fr), h('span', { class: 'muted small' }, c.en)));
+  }
+  root.append(customSec);
+
+  // --- data
+  const fileIn = h('input', { type: 'file', accept: 'application/json,.json', hidden: true });
+  fileIn.onchange = async () => {
+    const f = fileIn.files[0];
+    if (!f) return;
+    try {
+      const data = JSON.parse(await f.text());
+      if (!data.cards || !data.settings) throw new Error('bad');
+      replaceState(data);
+      toast('Backup restored.');
+      location.reload();
+    } catch { toast("That file isn't a Petit à petit backup."); }
+  };
+  root.append(h('section', { class: 'card-sec' },
+    h('h3', null, 'Your data'),
+    h('p', { class: 'small muted' }, 'Progress is saved only on this device. Save a backup file now and then, especially before changing phones.'),
+    h('div', { class: 'done-links' },
+      h('button', { class: 'btn ghost', onclick: exportData }, 'Save backup'),
+      h('button', { class: 'btn ghost', onclick: () => fileIn.click() }, 'Restore backup'), fileIn),
+    h('button', { class: 'btn danger small', onclick: confirmReset }, 'Erase all progress')));
+
+  root.append(h('section', { class: 'about' },
+    h('p', { class: 'fr about-title' }, 'Petit à petit'),
+    h('p', { class: 'small' }, 'A French app with no ads, no purchases, no streak guilt and no account. Built around what research says works: spaced repetition (FSRS), frequency-ordered vocabulary, tap-to-translate subtitles, and both listening and speaking practice.'),
+    h('p', { class: 'small muted' }, `Speech: ${canSpeak ? 'available' : 'unavailable'} · Speaking practice: ${canListen ? 'available' : 'not supported in this browser'}`)));
+
+  return () => off();
+}
+
+function stat(v, l) { return h('div', { class: 'stat' }, h('div', { class: 'stat-v mono' }, String(v)), h('div', { class: 'stat-l' }, l)); }
+
+function choice(label, options, current, set, help) {
+  const opts = options.map((o) => (Array.isArray(o) ? o : [o, String(o)]));
+  const row = h('div', { class: 'set-row col' }, h('span', null, label));
+  const chips = h('div', { class: 'controls-chips' });
+  const draw = (val) => chips.replaceChildren(...opts.map(([v, l]) => h('button', {
+    class: `chip ${v === val ? 'on' : ''}`, 'aria-pressed': v === val,
+    onclick: () => { set(v); save(); draw(v); },
+  }, l)));
+  draw(current);
+  row.append(chips);
+  if (help) row.append(h('span', { class: 'small muted' }, help));
+  return row;
+}
+
+function toggle(label, val, set, help) {
+  const input = h('input', { type: 'checkbox', class: 'switch', checked: val || null });
+  input.onchange = () => { set(input.checked); save(); };
+  return h('label', { class: 'set-row' }, h('span', { class: 'set-txt' }, label, help ? h('span', { class: 'small muted block' }, help) : null), input);
+}
+
+function exportData() {
+  const blob = new Blob([JSON.stringify(state)], { type: 'application/json' });
+  const a = h('a', { href: URL.createObjectURL(blob), download: `petit-a-petit-backup-${dayKey()}.json` });
+  document.body.append(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+}
+
+function confirmReset() {
+  const close = sheet(h('div', null,
+    h('h3', null, 'Erase all progress?'),
+    h('p', null, 'This deletes every card, review history and setting on this device. It can\'t be undone unless you saved a backup.'),
+    h('div', { class: 'done-links' },
+      h('button', { class: 'btn danger', onclick: () => { resetAll(); close(); location.hash = '#/today'; location.reload(); } }, 'Erase everything'),
+      h('button', { class: 'btn ghost', onclick: () => close() }, 'Keep my progress'))));
+}
+
+function editCustom(c) {
+  const fr = h('input', { class: 'text-in fr', value: c.fr, lang: 'fr' });
+  const en = h('input', { class: 'text-in', value: c.en });
+  const close = sheet(h('div', { class: 'edit-card' },
+    h('h3', null, 'Edit saved phrase'),
+    h('label', { class: 'set-row col' }, h('span', null, 'French'), fr),
+    h('label', { class: 'set-row col' }, h('span', null, 'Meaning'), en),
+    c.src?.url ? h('a', { href: c.src.url, target: '_blank', rel: 'noopener', class: 'src-link' }, 'Open the video at this moment') : null,
+    h('div', { class: 'done-links' },
+      h('button', { class: 'btn primary', onclick: () => { c.fr = fr.value.trim() || c.fr; c.en = en.value.trim(); save(); close(); location.reload(); } }, 'Save'),
+      h('button', { class: 'btn danger', onclick: () => {
+        state.custom = state.custom.filter((x) => x.id !== c.id);
+        for (const id of Object.keys(state.cards)) if (state.cards[id].kind === 'c' && state.cards[id].ref === c.id) delete state.cards[id];
+        save(); close(); location.reload();
+      } }, 'Delete'))));
+}
