@@ -486,6 +486,20 @@ soif|thirst (avoir soif = to be thirsty)|f|Tu as soif ?|Are you thirsty?
 peur|fear (avoir peur = to be afraid)|f|J'ai peur des araignées.|I'm afraid of spiders.
 plaisir|pleasure|m|Avec plaisir !|With pleasure!
 amour|love|m|L'amour, c'est compliqué.|Love is complicated.
+bonsoir|good evening|phr|Bonsoir, une table pour deux ?|Good evening, a table for two?
+bonne journée|have a good day|phr|Merci, bonne journée !|Thanks, have a good day!
+garçon|boy|m|Le garçon joue dans le parc.|The boy is playing in the park.
+canadien/canadienne|Canadian|adj|Elle est canadienne.|She's Canadian.
+écouter|to listen (to)|v|J'écoute de la musique.|I'm listening to music.
+cinéma|movie theatre, cinema|m|On va au cinéma ce soir ?|Shall we go to the movies tonight?
+plage|beach|f|On va à la plage ?|Shall we go to the beach?
+quinze|fifteen|num|Le bus passe toutes les quinze minutes.|The bus comes every fifteen minutes.
+trente|thirty|num|J'ai trente minutes de pause.|I have a thirty-minute break.
+soixante|sixty|num|Une heure, c'est soixante minutes.|An hour is sixty minutes.
+téléphoner|to phone, to call|v|Je téléphone à ma mère.|I'm calling my mother.
+réserver|to book, to reserve|v|J'aimerais réserver une table.|I'd like to book a table.
+se coucher|to go to bed|v|Je me couche à onze heures.|I go to bed at eleven.
+s'habiller|to get dressed|v|Je m'habille vite le matin.|I get dressed quickly in the morning.
 `;
 
 export const VOCAB = RAW.trim().split('\n').map((line, i) => {

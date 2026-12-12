@@ -4,6 +4,8 @@ import { state, streak, todayLog } from '../store.js';
 import { SCENES } from '../data/scenes.js';
 import { EXPRESSIONS } from '../data/lessons.js';
 import { speak } from '../speech.js';
+import { nextLesson, lessonNumber, sceneAfter, isDone, drillLock, doneCount } from '../progress.js';
+import { LESSONS } from '../data/course.js';
 
 const SUGGEST = [
   ['dictee', 'Dictée', 'Listen and type 8 sentences'],
@@ -26,24 +28,38 @@ export function todayView(root) {
   const dayIndex = Math.floor(Date.now() / 864e5);
 
   root.append(h('header', { class: 'today-head' },
-    h('p', { class: 'eyebrow' }, date),
-    h('h1', { class: 'fr hello' }, hour >= 18 || hour < 4 ? 'Bonsoir !' : 'Bonjour !')));
+    h('div', null,
+      h('p', { class: 'eyebrow' }, date),
+      h('h1', { class: 'fr hello' }, hour >= 18 || hour < 4 ? 'Bonsoir !' : 'Bonjour !')),
+    h('a', { class: 'icon-btn', href: '#/me', 'aria-label': 'Progress and settings', html: icon.gear })));
 
-  // The day's plan: three things, in the order that works best.
+  // The day's plan: a lesson first, then review, then one way to use it.
+  const nextL = nextLesson();
+  const lessonToday = (log.lessons || 0) > 0;
   const cardsLeft = n.total;
   const cardsDone = cardsLeft === 0 && (log.rev || log.newR);
-  const nextScene = SCENES.find((s) => !state.scenes[s.id]) || SCENES[dayIndex % SCENES.length];
+  // Suggest a scene you're ready for, and a drill that's open.
+  const ready = SCENES.filter((s) => { const a = sceneAfter(s.id); return !a || isDone(a.id); });
+  const nextScene = ready.find((s) => !state.scenes[s.id]);
   const sceneDone = (log.scenes || 0) > 0;
-  const sug = SUGGEST[dayIndex % SUGGEST.length];
+  const openSug = SUGGEST.filter(([id]) => !drillLock(id));
+  const sug = openSug.length ? openSug[dayIndex % openSug.length] : null;
   const practiceDone = (log.practice || 0) > 0;
+  const third = nextScene && (dayIndex % 2 === 0 || !sug)
+    ? planRow(`#/watch/${nextScene.id}`, sceneDone, 'Regarder', `${nextScene.title} · ${nextScene.level}`, nextScene.en)
+    : sug ? planRow(`#/practice/${sug[0]}`, practiceDone, 'Pratiquer', sug[1], sug[2]) : null;
 
   root.append(h('section', { class: 'plan seyes' },
     h('h2', { class: 'plan-title' }, 'Aujourd\'hui', h('span', { class: 'plan-sub' }, 'about 15 minutes')),
-    planRow('#/review', cardsDone, 'Cartes', cardsLeft
-      ? `${n.review + n.learn} to review · ${n.newR + n.newP} new`
-      : cardsDone ? 'Done for today' : 'Nothing due. Come back tomorrow', 'Spaced review of your words'),
-    planRow(`#/watch/${nextScene.id}`, sceneDone, 'Regarder', `${nextScene.title} · ${nextScene.level}`, nextScene.en),
-    planRow(`#/practice/${sug[0]}`, practiceDone, 'Pratiquer', sug[1], sug[2])));
+    nextL
+      ? planRow(`#/learn/${nextL.id}`, false, 'Leçon', `${lessonNumber(nextL.id)}. ${nextL.fr}`, lessonToday ? `${nextL.en} · you've done ${log.lessons} today` : nextL.en)
+      : planRow('#/learn', true, 'Leçons', 'Course complete', 'Revisit any lesson'),
+    Object.keys(state.cards).length
+      ? planRow('#/review', cardsDone, 'Cartes', cardsLeft
+        ? `${n.review + n.learn} to review · ${n.newR + n.newP} new`
+        : cardsDone ? 'Done for today' : 'Nothing due. Come back tomorrow', 'Spaced review of your words')
+      : null,
+    third));
 
   // Progress, framed as what you can now understand.
   const pct = Math.round(cov * 100);
@@ -56,10 +72,10 @@ export function todayView(root) {
     h('div', { class: 'cov-bar', role: 'img', 'aria-label': `${pct}% coverage` }, h('span', { style: { width: `${pct}%` } })),
     h('div', { class: 'stats' },
       stat(days, days === 1 ? 'day in a row' : 'days in a row', icon.flame),
-      stat((log.rev || 0) + (log.newR || 0) + (log.newP || 0), 'cards today'),
-      stat(Object.keys(state.scenes).length, `of ${SCENES.length} scenes`))));
+      stat(`${doneCount()}/${LESSONS.length}`, 'lessons'),
+      stat((log.rev || 0) + (log.newR || 0) + (log.newP || 0), 'cards today'))));
 
-  if (days > 0) root.append(h('p', { class: 'small muted center' }, 'Missed a day? One rest day in a row won\'t break your streak.'));
+  if (days > 1) root.append(h('p', { class: 'small muted center' }, 'Missed a day? One rest day in a row won\'t break your streak.'));
 
   const [fr, lit, meaning] = EXPRESSIONS[dayIndex % EXPRESSIONS.length];
   root.append(h('section', { class: 'expr' },

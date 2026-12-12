@@ -130,9 +130,12 @@ function pickNew(peek = false) {
   if ((log.newR || 0) < s.newPerDay) {
     const ex = existingNew('r');
     if (ex) return ex;
-    let i = state.nextNew;
-    while (i < VOCAB.length && state.cards[cardId('v', i, 'r')]) i++;
-    if (i < VOCAB.length) return peek ? { peek: true } : createCard('v', i, 'r');
+    // New words normally come from lessons; this adds common words beyond them when switched on.
+    if (s.extraWords) {
+      let i = state.nextNew;
+      while (i < VOCAB.length && state.cards[cardId('v', i, 'r')]) i++;
+      if (i < VOCAB.length) return peek ? { peek: true } : createCard('v', i, 'r');
+    }
   }
   if (s.production && (log.newP || 0) < s.newPerDay) {
     const ex = existingNew('p');
@@ -152,7 +155,7 @@ export function counts(now = Date.now()) {
   }
   const log = todayLog();
   const s = state.settings;
-  const vocabLeft = VOCAB.length - Object.values(state.cards).filter((c) => c.kind === 'v' && c.dir === 'r').length;
+  const vocabLeft = s.extraWords ? VOCAB.length - Object.values(state.cards).filter((c) => c.kind === 'v' && c.dir === 'r').length : 0;
   const pendingR = Object.values(state.cards).filter((c) => c.state === 'new' && c.dir === 'r').length;
   const pendingP = Object.values(state.cards).filter((c) => c.state === 'new' && c.dir === 'p').length;
   const newR = Math.max(0, Math.min(s.newPerDay - (log.newR || 0), vocabLeft + pendingR));
@@ -206,7 +209,22 @@ export function markKnown(card, now = Date.now()) {
   save();
 }
 
-/** Onboarding: mark the first n words as known, spreading their check-ups over the next month. */
+/** Onboarding: mark these words as known, spreading their check-ups over the next month. */
+export function seedKnown(vocabIds, now = Date.now()) {
+  for (const i of vocabIds) {
+    const c = createCard('v', i, 'r');
+    if (c.state !== 'new') continue;
+    c.state = 'review';
+    c.s = 15 + Math.random() * 25;
+    c.d = D0(3);
+    c.last = now - 2 * DAY;
+    c.reps = 1;
+    c.due = now + (1 + Math.floor(Math.random() * 30)) * DAY;
+  }
+  save();
+}
+
+/** Mark the first n words of the frequency list as known. */
 export function skipAhead(n, now = Date.now()) {
   for (let i = 0; i < Math.min(n, VOCAB.length); i++) {
     const c = createCard('v', i, 'r');

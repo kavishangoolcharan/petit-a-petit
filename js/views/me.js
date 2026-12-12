@@ -1,11 +1,13 @@
 import { h, header, toast, sheet } from '../ui.js';
 import { state, save, replaceState, resetAll, dayKey } from '../store.js';
 import { knownWords, coverage } from '../srs.js';
-import { frVoices, onVoices, speak, canSpeak, canListen } from '../speech.js';
-import { VOCAB } from '../data/vocab.js';
+import { frVoices, onVoices, speak, canSpeak, canListen, voiceQuality } from '../speech.js';
+import { SPEAKERS } from '../data/audio.js';
+import { LESSONS } from '../data/course.js';
+import { doneCount } from '../progress.js';
 
 export function meView(root) {
-  root.append(header('Moi', { sub: 'Progress & settings' }));
+  root.append(header('Moi', { back: '#/today', sub: 'Progress & settings' }));
   const s = state.settings;
 
   // --- progress: last 14 days
@@ -26,17 +28,18 @@ export function meView(root) {
       stat(known, 'words learned'),
       stat(`≈${Math.round(coverage(known) * 100)}%`, 'of everyday speech'),
       stat(cards.filter((c) => c.state === 'learning' || c.state === 'relearning').length, 'in learning'),
-      stat(`${state.nextNew}/${VOCAB.length}`, 'core words reached'))));
+      stat(`${doneCount()}/${LESSONS.length}`, 'lessons done'))));
 
   // --- settings
   const sec = h('section', { class: 'card-sec settings' }, h('h3', null, 'Learning'));
-  sec.append(choice('New words per day', [5, 10, 15, 20, 30], s.newPerDay, (v) => { s.newPerDay = v; }),
+  sec.append(choice('New flashcards per day', [5, 10, 15, 20, 30], s.newPerDay, (v) => { s.newPerDay = v; }, 'Words from your lessons enter your reviews at this pace.'),
     choice('How well you want to remember', [[0.8, '80%'], [0.85, '85%'], [0.9, '90%'], [0.95, '95%']], s.retention, (v) => { s.retention = v; },
       'Higher means more frequent reviews. 90% is a good balance.'),
     toggle('Also practise English → French', s.production, (v) => { s.production = v; }, 'After a word sticks, you also get a card asking you to produce it in French.'),
     toggle('Type my answers on English → French cards', s.typeAnswers, (v) => { s.typeAnswers = v; }),
     toggle('Play audio automatically', s.autoplay, (v) => { s.autoplay = v; }),
-    toggle('Count accent mistakes as half right', s.lenientAccents, (v) => { s.lenientAccents = v; }));
+    toggle('Count accent mistakes as half right', s.lenientAccents, (v) => { s.lenientAccents = v; }),
+    toggle('Add extra common words beyond the lessons', s.extraWords, (v) => { s.extraWords = v; }, 'Off: your flashcards only contain words your lessons taught. On: once those are in, more of the 500 most common words follow.'));
   root.append(sec);
 
   const voiceSec = h('section', { class: 'card-sec settings' }, h('h3', null, 'Voice'));
@@ -49,16 +52,18 @@ export function meView(root) {
     const all = frVoices();
     voiceBox.replaceChildren();
     if (!canSpeak) { voiceBox.append(h('p', { class: 'note' }, "This browser can't speak. Audio needs a browser with text-to-speech, like Chrome or Safari.")); return; }
+    voiceBox.append(h('p', { class: 'small' }, 'Single words and set phrases play real recordings by native French speakers. Full sentences use your phone\'s own French voice; a high-quality one makes a big difference.'));
     if (!all.length) {
-      voiceBox.append(h('p', { class: 'note' }, 'No French voice found on this device yet. On Android: Settings › System › Languages › Text-to-speech › install French. On iPhone: Settings › Accessibility › Spoken Content › Voices › French.'));
+      voiceBox.append(h('p', { class: 'note' }, 'No French voice found on this device yet. ', voiceHowTo()));
       return;
     }
     const sel = h('select', { class: 'select', 'aria-label': 'Voice' },
       h('option', { value: '' }, 'Automatic'),
-      all.map((v) => h('option', { value: v.voiceURI, selected: v.voiceURI === s.voice || null }, `${v.name} (${v.lang})`)));
+      all.map((v) => h('option', { value: v.voiceURI, selected: v.voiceURI === s.voice || null }, `${v.name} (${v.lang})${voiceQuality(v) === 'high' ? ' · high quality' : ''}`)));
     sel.onchange = () => { s.voice = sel.value; save(); speak('Bonjour ! Je suis ta voix française.'); };
     voiceBox.append(h('label', { class: 'set-row col' }, h('span', null, 'Voice'), sel),
       h('button', { class: 'btn ghost small', onclick: () => speak('Bonjour ! Je suis ta voix française.') }, 'Test voice'));
+    if (!all.some((v) => voiceQuality(v) === 'high')) voiceBox.append(h('p', { class: 'note' }, 'For more natural sentences, install a better French voice. ', voiceHowTo()));
   }
   renderVoices();
   const off = onVoices(renderVoices);
@@ -93,12 +98,25 @@ export function meView(root) {
       h('button', { class: 'btn ghost', onclick: () => fileIn.click() }, 'Restore backup'), fileIn),
     h('button', { class: 'btn danger small', onclick: confirmReset }, 'Erase all progress')));
 
+  // --- credits for the recordings
+  root.append(h('section', { class: 'card-sec' },
+    h('h3', null, 'Voices of the native recordings'),
+    h('p', { class: 'small muted' }, `Word recordings come from volunteers on Lingua Libre and Wiktionary, shared on Wikimedia Commons under Creative Commons licences. Thank you to all ${SPEAKERS.length} speakers:`),
+    h('details', { class: 'credits' }, h('summary', null, 'Show names'),
+      h('p', { class: 'small' }, SPEAKERS.map(([who, where, lic]) => `${who}${where ? ` (${where})` : ''}, ${lic}`).join(' · ')))));
+
   root.append(h('section', { class: 'about' },
     h('p', { class: 'fr about-title' }, 'Petit à petit'),
     h('p', { class: 'small' }, 'A French app with no ads, no purchases, no streak guilt and no account. Built around what research says works: spaced repetition (FSRS), frequency-ordered vocabulary, tap-to-translate subtitles, and both listening and speaking practice.'),
     h('p', { class: 'small muted' }, `Speech: ${canSpeak ? 'available' : 'unavailable'} · Speaking practice: ${canListen ? 'available' : 'not supported in this browser'}`)));
 
   return () => off();
+}
+
+function voiceHowTo() {
+  return h('span', null,
+    h('b', null, 'iPhone: '), 'Settings › Accessibility › Spoken Content › Voices › French, then download a voice marked Premium or Enhanced (for example Amélie for Canada, or Thomas or Audrey for France). ',
+    h('b', null, 'Android: '), 'open Settings and search for “Text-to-speech”. Choose Google as the engine, tap its settings › Install voice data › French (Canada or France), and pick a voice.');
 }
 
 function stat(v, l) { return h('div', { class: 'stat' }, h('div', { class: 'stat-v mono' }, String(v)), h('div', { class: 'stat-l' }, l)); }

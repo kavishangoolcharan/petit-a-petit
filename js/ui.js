@@ -1,6 +1,6 @@
 // Small DOM helpers shared by every screen.
 import { lookup, nounForms, isNoun } from './lexicon.js';
-import { speak } from './speech.js';
+import { speak, say, recordingFor } from './speech.js';
 import { state, save } from './store.js';
 import { createCard, cardId } from './srs.js';
 import { VOCAB } from './data/vocab.js';
@@ -26,6 +26,8 @@ export function h(tag, props, ...children) {
 const svg = (d, extra = '') => `<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" ${extra}>${d}</svg>`;
 export const icon = {
   today: svg('<rect x="3.5" y="5" width="17" height="15" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/><path d="M8.5 14.5l2.2 2.2 4.8-4.7"/>'),
+  learn: svg('<path d="M3 6.5c3-1.5 6-1.5 9 .5 3-2 6-2 9-.5V19c-3-1.5-6-1.5-9 .5-3-2-6-2-9-.5z"/><path d="M12 7v12.5"/>'),
+  gear: svg('<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 00.3 1.8l.1.1a2 2 0 11-2.8 2.8l-.1-.1a1.7 1.7 0 00-1.8-.3 1.7 1.7 0 00-1 1.5V21a2 2 0 11-4 0v-.1a1.7 1.7 0 00-1.1-1.5 1.7 1.7 0 00-1.8.3l-.1.1a2 2 0 11-2.8-2.8l.1-.1a1.7 1.7 0 00.3-1.8 1.7 1.7 0 00-1.5-1H3a2 2 0 110-4h.1a1.7 1.7 0 001.5-1.1 1.7 1.7 0 00-.3-1.8l-.1-.1a2 2 0 112.8-2.8l.1.1a1.7 1.7 0 001.8.3H9a1.7 1.7 0 001-1.5V3a2 2 0 114 0v.1a1.7 1.7 0 001 1.5 1.7 1.7 0 001.8-.3l.1-.1a2 2 0 112.8 2.8l-.1.1a1.7 1.7 0 00-.3 1.8V9a1.7 1.7 0 001.5 1H21a2 2 0 110 4h-.1a1.7 1.7 0 00-1.5 1z"/>'),
   cards: svg('<rect x="6" y="3.5" width="13" height="16" rx="2" transform="rotate(8 12.5 11.5)"/><rect x="4" y="5" width="13" height="16" rx="2" fill="var(--surface)"/><path d="M7.5 10h6M7.5 13.5h4"/>'),
   watch: svg('<rect x="2.5" y="4.5" width="19" height="13" rx="2.5"/><path d="M10 8.5v5l4.5-2.5z" fill="currentColor"/><path d="M8 21h8"/>'),
   practice: svg('<path d="M4 20l1-4L16.5 4.5a2.1 2.1 0 013 3L8 19z"/><path d="M14 7l3 3"/>'),
@@ -120,9 +122,13 @@ export function highlightAt(container, charIndex) {
 export function wordSheet(word, { gloss = {}, sentence = '', en = '', source = null } = {}) {
   const res = lookup(word, gloss);
   const body = h('div', { class: 'word-sheet' });
+  const bare = word.replace(/['’]$/, '');
+  const rec = recordingFor(bare);
   body.append(h('div', { class: 'ws-head' },
     h('span', { class: 'fr ws-word' }, word),
-    iconBtn('speaker', 'Hear the word', () => speak(word.replace(/['’]$/, '')))));
+    iconBtn('speaker', 'Hear the word', () => say(bare))),
+  rec ? h('p', { class: 'credit' }, `Native recording: ${rec.who}, ${rec.where}`) : null);
+  say(bare);
   if (res.prefix) body.append(h('p', { class: 'ws-prefix' }, h('b', { class: 'fr' }, res.prefix.form), ` = ${res.prefix.en}`));
   if (!res.entries.length) {
     body.append(h('p', { class: 'muted' }, /^[A-ZÀ-Ý]/.test(word) ? 'Probably a name.' : 'This word isn\'t in the dictionary yet. The sentence translation is below.'));
@@ -189,6 +195,8 @@ export function checkAnswer(input, accepted) {
   const list = accepted.map(normalize);
   if (list.includes(a)) return 'exact';
   if (list.map(stripAccents).includes(stripAccents(a))) return 'accent';
+  const loose = (x) => stripAccents(x).replace(/'/g, '').replace(/\s+/g, ' ');
+  if (list.map(loose).includes(loose(a))) return 'accent';
   return 'wrong';
 }
 

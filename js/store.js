@@ -14,7 +14,9 @@ function defaults() {
       voice: '',
       rate: 0.95,
       lenientAccents: true,
+      extraWords: false,
     },
+    lessons: {},    // lesson id -> { done, at, score } or { open: true }
     cards: {},      // id -> card
     custom: [],     // sentence/word cards the learner saved
     nextNew: 0,     // pointer into VOCAB for the next new word
@@ -30,6 +32,7 @@ function merge(base, saved) {
   const out = { ...base, ...saved };
   out.settings = { ...base.settings, ...(saved.settings || {}) };
   out.best = { ...base.best, ...(saved.best || {}) };
+  out.lessons = { ...(saved.lessons || {}) };
   return out;
 }
 
@@ -83,7 +86,7 @@ export function bump(field, n = 1) {
 export function streak() {
   const active = (k) => {
     const l = state.log[k];
-    return l && (l.rev || l.newR || l.scenes || l.practice);
+    return l && (l.rev || l.newR || l.scenes || l.practice || l.lessons);
   };
   let count = 0;
   let gap = 0;

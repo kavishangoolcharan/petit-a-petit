@@ -3,11 +3,12 @@ import { VOCAB } from '../data/vocab.js';
 import { SCENES } from '../data/scenes.js';
 import { PATTERNS, TIPS, genderHint } from '../data/lessons.js';
 import { conjugate, withPronoun, acceptable, DRILL_VERBS, TENSES, TENSE_EN, PERSONS } from '../data/verbs.js';
-import { speak, slowRate, stopSpeaking, canListen, listen, stopListening } from '../speech.js';
+import { speak, say, slowRate, stopSpeaking, canListen, listen, stopListening } from '../speech.js';
 import { state, save, bump } from '../store.js';
 import { micError } from './watch.js';
+import { drillLock, lessonNumber, unlockedTenses, tenseLesson, taughtVerbs, taughtWords, taughtSentences } from '../progress.js';
 
-const DRILLS = [
+export const DRILLS = [
   { id: 'gender', fr: 'Le ou la ?', en: 'Guess the gender from the ending', why: 'Noun endings predict gender most of the time. Train the instinct.' },
   { id: 'conj', fr: 'Conjugaison', en: 'Verb forms', why: 'Type the right form of the most common verbs.' },
   { id: 'dictee', fr: 'Dictée', en: 'Listen and type', why: 'Builds listening and spelling at the same time.' },
@@ -19,25 +20,41 @@ const DRILLS = [
 
 export function practiceHub(root) {
   root.append(header('Pratiquer', { sub: 'Practice' }));
-  root.append(h('p', { class: 'lede' }, 'Reviews give you the words. These drills make you use them: hearing, saying, spelling and guessing.'));
-  root.append(h('div', { class: 'drill-list' }, DRILLS.map((d) => h('a', { class: 'drill', href: `#/practice/${d.id}` },
-    h('div', { class: 'drill-txt' }, h('div', { class: 'drill-fr fr' }, d.fr), h('div', { class: 'drill-en' }, d.en), h('div', { class: 'drill-why' }, d.why)),
-    h('span', { class: 'drill-go', html: icon.arrow })))));
+  root.append(h('p', { class: 'lede' }, 'Lessons teach it, these drills make it automatic. Each one opens after the lesson that teaches what it needs.'));
+  root.append(h('div', { class: 'drill-list' }, DRILLS.map((d) => {
+    const lock = drillLock(d.id);
+    return h('a', { class: `drill ${lock ? 'locked' : ''}`, href: lock ? `#/learn/${lock.id}` : `#/practice/${d.id}` },
+      h('div', { class: 'drill-txt' }, h('div', { class: 'drill-fr fr' }, d.fr), h('div', { class: 'drill-en' }, d.en),
+        h('div', { class: 'drill-why' }, lock ? `Opens after lesson ${lessonNumber(lock.id)}: ${lock.fr}` : d.why)),
+      h('span', { class: 'drill-go', html: lock ? LOCK : icon.arrow }));
+  })));
 }
+
+const LOCK = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><rect x="5" y="10.5" width="14" height="10" rx="2"/><path d="M8 10.5V7.5a4 4 0 018 0v3"/></svg>';
 
 export function practiceDrill(root, id) {
   const d = DRILLS.find((x) => x.id === id);
   if (!d) { root.append(h('a', { href: '#/practice' }, 'Back to practice')); return; }
   root.append(header(d.fr, { back: '#/practice', sub: d.en }));
+  const lock = drillLock(id);
+  if (lock) {
+    root.append(h('div', { class: 'done seyes' },
+      h('p', { class: 'eyebrow' }, 'Pas encore'),
+      h('h2', { class: 'fr' }, 'Not yet'),
+      h('p', null, `This drill practises what lesson ${lessonNumber(lock.id)}, « ${lock.fr} », teaches. Do that lesson first and it opens.`),
+      h('div', { class: 'done-links' }, h('a', { class: 'btn primary', href: `#/learn/${lock.id}` }, `Go to lesson ${lessonNumber(lock.id)}`))));
+    return;
+  }
   const body = h('div', { class: 'drill-body' });
   root.append(body);
   const fn = { gender: genderDrill, conj: conjDrill, dictee: dictation, repete: shadowing, pluie: wordRain, transparents: patterns, astuces: tips }[id];
   return fn(body);
 }
 
-// Words the learner has seen first, then the rest in frequency order.
+// Words taught in lessons or already studied in flashcards; then everything else.
 function learnedVocab(filter = () => true) {
   const seen = new Set(Object.values(state.cards).filter((c) => c.kind === 'v' && c.state !== 'new').map((c) => c.ref));
+  taughtWords().forEach((w) => seen.add(w.id));
   const learned = VOCAB.filter((w) => seen.has(w.id) && filter(w));
   return { learned, all: VOCAB.filter(filter) };
 }
@@ -85,30 +102,37 @@ function genderDrill(body) {
 
 // ---- Conjugaison ------------------------------------------------------------
 function conjDrill(body) {
-  const chosen = new Set(state.settings.conjTenses || ['pres']);
-  let verbCount = state.settings.conjVerbs || 12;
+  const open = unlockedTenses();
+  const chosen = new Set((state.settings.conjTenses || ['pres']).filter((t) => open.includes(t)));
+  if (!chosen.size) chosen.add('pres');
+  const learned = taughtVerbs().filter((v) => { const c = conjugate(v); return c && !c.impersonal; });
+  let useAll = state.settings.conjAll && learned.length < DRILL_VERBS.length;
   const setup = () => {
     body.innerHTML = '';
-    body.append(h('p', null, 'Pick what to practise. Start with the present, then add tenses as they get easy.'),
+    body.append(h('p', null, 'Pick what to practise. Tenses open as you reach their lesson.'),
       h('div', { class: 'tense-pick' }, Object.entries(TENSES).map(([k, label]) => {
+        const lessonFor = tenseLesson(k);
+        if (!open.includes(k)) {
+          return h('div', { class: 'tense-opt' }, h('button', { class: 'chip locked-chip', disabled: true }, label),
+            h('span', { class: 'small muted' }, `After lesson ${lessonNumber(lessonFor.id)}`));
+        }
         const b = h('button', { class: `chip ${chosen.has(k) ? 'on' : ''}`, 'aria-pressed': chosen.has(k) }, label);
         b.onclick = () => { chosen.has(k) ? chosen.delete(k) : chosen.add(k); if (!chosen.size) chosen.add('pres'); setup(); };
         return h('div', { class: 'tense-opt' }, b, h('span', { class: 'small muted' }, TENSE_EN[k]));
       })),
       h('p', { class: 'small' }, 'Verbs:'),
-      h('div', { class: 'controls-chips' }, [[6, 'Top 6'], [12, 'Top 12'], [25, 'Top 25'], [DRILL_VERBS.length, `All ${DRILL_VERBS.length}`]].map(([n, label]) => {
-        const b = h('button', { class: `chip ${verbCount === n ? 'on' : ''}` }, label);
-        b.onclick = () => { verbCount = n; setup(); };
-        return b;
-      })),
+      h('div', { class: 'controls-chips' },
+        h('button', { class: `chip ${useAll ? '' : 'on'}`, onclick: () => { useAll = false; setup(); } }, `The ${learned.length} from my lessons`),
+        h('button', { class: `chip ${useAll ? 'on' : ''}`, onclick: () => { useAll = true; setup(); } }, `All ${DRILL_VERBS.length} common verbs`)),
+      h('p', { class: 'small muted' }, learned.join(', ')),
       h('button', { class: 'btn primary block', onclick: run }, 'Start'));
   };
   const run = () => {
     state.settings.conjTenses = [...chosen];
-    state.settings.conjVerbs = verbCount;
+    state.settings.conjAll = useAll;
     save();
     const items = [];
-    const verbs = DRILL_VERBS.slice(0, verbCount);
+    const verbs = useAll || !learned.length ? DRILL_VERBS : learned;
     for (let k = 0; k < 15; k++) {
       const inf = verbs[Math.floor(Math.random() * verbs.length)];
       const t = [...chosen][Math.floor(Math.random() * chosen.size)];
@@ -169,7 +193,8 @@ function sentencePool() {
   const watched = SCENES.filter((s) => state.scenes[s.id]);
   const scenes = (watched.length ? watched : SCENES.slice(0, 3)).flatMap((s) => s.lines.map(([, fr, en]) => ({ fr, en, gloss: s.gloss })))
     .filter((x) => x.fr.split(' ').length >= 3 && x.fr.split(' ').length <= 14);
-  const pool = [...fromCards, ...scenes];
+  // Sentences from your lessons first: you've been taught every word in them.
+  const pool = [...taughtSentences(), ...fromCards, ...scenes];
   return shuffle(pool.length >= 10 ? pool : [...pool, ...VOCAB.slice(0, 60).filter((w) => w.exFr).map((w) => ({ fr: w.exFr, en: w.exEn }))]);
 }
 
@@ -297,7 +322,7 @@ function wordRain(body) {
       speed = Math.max(2600, speed - 250);
       btn.classList.add('right');
       drop?.classList.add('pop');
-      speak(current.fr.split('/')[0]);
+      say(current.fr.split('/')[0]);
       current = null;
       setTimeout(spawn, 450);
     } else {
@@ -340,7 +365,7 @@ function patterns(body) {
       h('p', { class: 'small muted' }, p.note),
       h('ul', { class: 'pairs' }, p.pairs.map(([en, fr]) => h('li', null,
         h('span', { class: 'pair-en' }, en),
-        h('button', { class: 'pair-fr fr', onclick: () => speak(fr) }, fr))))));
+        h('button', { class: 'pair-fr fr', onclick: () => say(fr) }, fr))))));
   }
   body.append(h('button', { class: 'btn primary block', onclick: () => patternQuiz(body) }, 'Quiz me'));
 }
@@ -360,7 +385,7 @@ function patternQuiz(body) {
       h('div', { class: 'grades two' },
         h('button', { class: 'grade grade-1', onclick: () => { i++; step(); } }, h('span', { class: 'g-fr' }, 'Raté'), h('span', { class: 'g-en' }, 'Missed it')),
         h('button', { class: 'grade grade-3', onclick: () => { right++; i++; step(); } }, h('span', { class: 'g-fr' }, 'Trouvé'), h('span', { class: 'g-en' }, 'Got it'))));
-    const reveal = h('button', { class: 'btn primary block', onclick: () => { back.hidden = false; reveal.remove(); speak(it.fr); } }, 'Show the French');
+    const reveal = h('button', { class: 'btn primary block', onclick: () => { back.hidden = false; reveal.remove(); say(it.fr); } }, 'Show the French');
     body.append(h('p', { class: 'mono progress-txt' }, `${i + 1} / ${items.length}`),
       h('div', { class: 'pq seyes' }, h('p', { class: 'muted small' }, 'Guess the French word:'), h('p', { class: 'pq-en' }, it.en), back), reveal);
   };

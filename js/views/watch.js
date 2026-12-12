@@ -3,6 +3,7 @@ import { SCENES } from '../data/scenes.js';
 import { CHANNELS } from '../data/lessons.js';
 import { speak, stopSpeaking, canListen, listen } from '../speech.js';
 import { state, save, bump } from '../store.js';
+import { sceneAfter, isDone, lessonNumber } from '../progress.js';
 
 const LEVEL_NOTE = { A1: 'Beginner', A2: 'Elementary', B1: 'Intermediate' };
 
@@ -14,7 +15,7 @@ export function watchList(root, params) {
     h('a', { class: `seg-btn ${tab === 'youtube' ? 'on' : ''}`, href: '#/watch?tab=youtube', role: 'tab' }, 'YouTube')));
   if (tab === 'youtube') return youtubeLab(root);
 
-  root.append(h('p', { class: 'lede' }, 'Short scenes voiced like a film. Tap any word in the subtitles for its meaning; the English stays hidden until you ask for it.'));
+  root.append(h('p', { class: 'lede' }, 'Short scenes voiced like a film. Tap any word in the subtitles for its meaning; the English stays hidden until you ask for it. Each scene says which lesson makes it comfortable, but you can watch any of them.'));
   let lastLevel = '';
   const list = h('div', { class: 'scene-list' });
   for (const s of SCENES) {
@@ -23,11 +24,13 @@ export function watchList(root, params) {
       lastLevel = s.level;
     }
     const done = state.scenes[s.id];
-    list.append(h('a', { class: `scene-card ${done ? 'done' : ''}`, href: `#/watch/${s.id}` },
+    const after = sceneAfter(s.id);
+    const early = after && !isDone(after.id);
+    list.append(h('a', { class: `scene-card ${done ? 'done' : ''} ${early ? 'early' : ''}`, href: `#/watch/${s.id}` },
       h('div', { class: 'scene-decor', 'aria-hidden': 'true' }, s.decor.split(' ')[0]),
       h('div', { class: 'scene-info' },
         h('div', { class: 'scene-title fr' }, s.title),
-        h('div', { class: 'scene-sub' }, `${s.en} · ${s.place}`)),
+        h('div', { class: 'scene-sub' }, early ? `Best after lesson ${lessonNumber(after.id)}: ${after.fr}` : `${s.en} · ${s.place}`)),
       h('div', { class: 'scene-state' }, done ? h('span', { class: 'score mono' }, `${done.score}/${s.quiz.length}`) : h('span', { class: 'mins mono' }, `${Math.max(1, Math.round(s.lines.length / 5))} min`))));
   }
   root.append(list);

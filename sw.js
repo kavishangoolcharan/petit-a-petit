@@ -1,6 +1,6 @@
 // Offline support: every app file is cached on install, so the app opens with no connection.
 // Bump VERSION whenever any file changes so phones pick up the update.
-const VERSION = 'pap-v1';
+const VERSION = 'pap-v2';
 const FILES = [
   './',
   './index.html',
@@ -12,11 +12,15 @@ const FILES = [
   './js/srs.js',
   './js/speech.js',
   './js/lexicon.js',
+  './js/progress.js',
   './js/data/vocab.js',
   './js/data/verbs.js',
   './js/data/scenes.js',
   './js/data/lessons.js',
+  './js/data/course.js',
+  './js/data/audio.js',
   './js/views/today.js',
+  './js/views/learn.js',
   './js/views/review.js',
   './js/views/watch.js',
   './js/views/practice.js',

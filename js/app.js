@@ -1,9 +1,12 @@
-import { h, icon } from './ui.js';
+import { h, icon, toast } from './ui.js';
 import { state, save } from './store.js';
-import { skipAhead, counts } from './srs.js';
-import { speak } from './speech.js';
+import { counts } from './srs.js';
+import { say, onMissingVoice } from './speech.js';
+import { skipLessons } from './progress.js';
+import { LESSONS } from './data/course.js';
 import { todayView } from './views/today.js';
 import { reviewView } from './views/review.js';
+import { learnList, lessonPlayer } from './views/learn.js';
 import { watchList, scenePlayer } from './views/watch.js';
 import { practiceHub, practiceDrill } from './views/practice.js';
 import { meView } from './views/me.js';
@@ -14,10 +17,10 @@ let cleanup = null;
 
 const TABS = [
   ['today', 'Aujourd\'hui', icon.today],
+  ['learn', 'Leçons', icon.learn],
   ['review', 'Cartes', icon.cards],
   ['watch', 'Regarder', icon.watch],
   ['practice', 'Pratiquer', icon.practice],
-  ['me', 'Moi', icon.me],
 ];
 
 function drawTabs(active) {
@@ -36,17 +39,20 @@ function route() {
   document.querySelector('.sheet-wrap')?.remove();
 
   if (!state.onboarded) { nav.hidden = true; onboarding(main); return; }
-  nav.hidden = false;
 
   const [path, query] = (location.hash.slice(2) || 'today').split('?');
   const params = new URLSearchParams(query || '');
   const [section, sub] = path.split('/');
+  // Inside a lesson, hide the tab bar so the lesson has the whole screen.
+  nav.hidden = section === 'learn' && !!sub;
   document.body.dataset.view = section;
   drawTabs(section);
   const page = h('div', { class: `page page-${section}` });
   main.append(page);
 
-  if (section === 'review') cleanup = reviewView(page);
+  if (section === 'learn' && sub) cleanup = lessonPlayer(page, sub);
+  else if (section === 'learn') cleanup = learnList(page);
+  else if (section === 'review') cleanup = reviewView(page);
   else if (section === 'watch' && sub) cleanup = scenePlayer(page, sub);
   else if (section === 'watch') cleanup = watchList(page, params);
   else if (section === 'practice' && sub) cleanup = practiceDrill(page, sub);
@@ -56,13 +62,15 @@ function route() {
 }
 
 function onboarding(root) {
-  const pick = { level: 0, accent: 'fr-CA', perDay: 10 };
+  const lvl1 = LESSONS.filter((l) => l.level === 1).length;
+  const lvl2 = LESSONS.filter((l) => l.level <= 2).length;
+  const pick = { skip: 0, accent: 'fr-CA', perDay: 10 };
   const group = (label, options, key) => {
     const box = h('div', { class: 'ob-group' }, h('p', { class: 'ob-q' }, label));
     const row = h('div', { class: 'ob-opts' });
     const draw = () => row.replaceChildren(...options.map(([v, title, sub]) => h('button', {
       class: `ob-opt ${pick[key] === v ? 'on' : ''}`, 'aria-pressed': pick[key] === v,
-      onclick: () => { pick[key] = v; draw(); if (key === 'accent') { state.settings.accent = v; speak(v === 'fr-CA' ? 'Bonjour, bienvenue !' : 'Bonjour, bienvenue !'); } },
+      onclick: () => { pick[key] = v; draw(); if (key === 'accent') { state.settings.accent = v; say('bonjour'); } },
     }, h('b', null, title), sub ? h('span', null, sub) : null)));
     draw();
     box.append(row);
@@ -72,29 +80,31 @@ function onboarding(root) {
     h('div', { class: 'ob-hero seyes' },
       h('p', { class: 'eyebrow' }, 'Bienvenue'),
       h('h1', { class: 'fr ob-title' }, 'Petit ', h('em', null, 'à'), ' petit'),
-      h('p', { class: 'ob-lede' }, 'French, a little every day. Words in the order you\'ll hear them, short scenes to watch, and practice that gets you speaking.'),
+      h('p', { class: 'ob-lede' }, 'French, one short lesson at a time. Each lesson teaches first, then checks what you learned, then turns the new words into flashcards.'),
       h('p', { class: 'ob-promise' }, 'No ads · No purchases · No account')),
     group('Where are you starting?', [
-      [0, 'Brand new', 'Start from bonjour'],
-      [100, 'I know some basics', 'Skip the first 100 words'],
-      [250, 'Intermediate', 'Skip the first 250 words'],
-    ], 'level'),
-    group('Which French do you want to hear?', [['fr-CA', 'Canada', 'Québécois voice'], ['fr-FR', 'France', 'Parisian voice']], 'accent'),
-    group('New words per day', [[5, '5', 'Relaxed'], [10, '10', 'Steady'], [20, '20', 'Intense']], 'perDay'),
-    h('p', { class: 'small muted' }, 'Skipped words still come back for a quick check over the next month, so nothing slips through.'),
+      [0, 'Brand new', 'Start at lesson 1'],
+      [lvl1, 'I know the basics', `Skip level 1 (${lvl1} lessons)`],
+      [lvl2, 'Intermediate', `Skip levels 1 and 2 (${lvl2} lessons)`],
+    ], 'skip'),
+    group('Which French do you want to hear?', [['fr-CA', 'Canada', 'Québécois speakers'], ['fr-FR', 'France', 'Parisian speakers']], 'accent'),
+    group('New flashcards per day', [[5, '5', 'Relaxed'], [10, '10', 'Steady'], [20, '20', 'Intense']], 'perDay'),
+    h('p', { class: 'small muted' }, 'Skipped lessons stay open to review, and their words come back for a quick check over the next month.'),
     h('button', {
       class: 'btn primary block big-btn',
       onclick: () => {
         state.settings.accent = pick.accent;
         state.settings.newPerDay = pick.perDay;
-        if (pick.level) skipAhead(pick.level);
+        if (pick.skip) skipLessons(pick.skip);
         state.onboarded = true;
         save();
-        location.hash = '#/today';
+        location.hash = pick.skip ? '#/learn' : `#/learn/${LESSONS[0].id}`;
         route();
       },
     }, 'Commencer · Start')));
 }
+
+onMissingVoice(() => toast('This phone has no French voice yet, so sentences may sound wrong. See Moi › Voice to add one.'));
 
 window.addEventListener('hashchange', route);
 route();

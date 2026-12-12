@@ -1,6 +1,7 @@
 import { h, icon, iconBtn, frWord, frText, tagLabel, checkAnswer, accentBar, toast } from '../ui.js';
 import { nextCard, answer, previews, fmtIvl, content, counts, markKnown, resetSession } from '../srs.js';
-import { speak, slowRate, stopSpeaking } from '../speech.js';
+import { speak, say, recordingFor, slowRate, stopSpeaking } from '../speech.js';
+import { nextLesson, lessonNumber } from '../progress.js';
 import { state } from '../store.js';
 import { genderHint } from '../data/lessons.js';
 import { acceptedAnswers, isNoun } from '../lexicon.js';
@@ -41,12 +42,17 @@ export function reviewView(root) {
     const prod = card.dir === 'p';
     const isNew = card.state === 'new';
     const badge = isNew ? h('span', { class: 'badge new' }, 'Nouveau · new') : card.state === 'relearning' ? h('span', { class: 'badge relearn' }, 'À revoir · relearning') : null;
-    const sayIt = () => speak(sayable(c));
+    // A native speaker's recording when we have one for this word; otherwise the phone's voice.
+    const bare = c.fr.split('/')[0];
+    const rec = !c.custom ? recordingFor(bare) : null;
+    const sayIt = (opts = {}) => (rec ? say(bare, opts) : speak(sayable(c), opts));
+    const credit = rec ? h('p', { class: 'credit center' }, `Native recording: ${rec.who}, ${rec.where}`) : null;
 
     if (!prod) {
       face.append(h('div', { class: 'flash-meta' }, badge, h('span', { class: 'kind' }, tagLabel(c.tag))),
         h('div', { class: 'flash-front' }, frWord(c, 'flash-word')),
-        h('div', { class: 'flash-audio' }, iconBtn('speaker', 'Hear it', (e) => { e.stopPropagation(); sayIt(); }), iconBtn('slow', 'Hear it slowly', (e) => { e.stopPropagation(); speak(sayable(c), { rate: slowRate() }); })));
+        h('div', { class: 'flash-audio' }, iconBtn('speaker', 'Hear it', (e) => { e.stopPropagation(); sayIt(); }), iconBtn('slow', 'Hear it slowly', (e) => { e.stopPropagation(); sayIt({ rate: slowRate() }); })),
+        credit);
     } else {
       face.append(h('div', { class: 'flash-meta' }, badge, h('span', { class: 'kind' }, 'Say it in French')),
         h('div', { class: 'flash-front en-prompt' }, c.en),
@@ -132,17 +138,21 @@ export function reviewView(root) {
   }
 
   function renderDone() {
-    const n = counts();
     const laterLearning = Object.values(state.cards).some((c) => (c.state === 'learning' || c.state === 'relearning'));
+    const pendingNew = Object.values(state.cards).some((c) => c.state === 'new');
+    const nextL = nextLesson();
+    const noCards = !Object.keys(state.cards).length;
     wrap.append(h('div', { class: 'done seyes' },
-      h('p', { class: 'eyebrow' }, 'Fini pour aujourd\'hui'),
-      h('h2', { class: 'fr' }, 'Bravo !'),
-      h('p', null, laterLearning
-        ? 'Some cards are still in their learning steps and will be back in a few minutes.'
-        : 'All your reviews are done. New cards and reviews show up again tomorrow.'),
-      n.newR === 0 && state.settings.newPerDay ? h('p', { class: 'muted' }, `You've learned today's ${state.settings.newPerDay} new words. You can change that number in Settings.`) : null,
+      h('p', { class: 'eyebrow' }, noCards ? 'Pas encore de cartes' : 'Fini pour aujourd\'hui'),
+      h('h2', { class: 'fr' }, noCards ? 'Commençons !' : 'Bravo !'),
+      h('p', null, noCards
+        ? 'Your flashcards come from your lessons: finish a lesson and its words appear here for review.'
+        : laterLearning
+          ? 'Some cards are still in their learning steps and will be back in a few minutes.'
+          : 'All your reviews are done. Reviews come back tomorrow.'),
+      pendingNew && !noCards ? h('p', { class: 'muted' }, `You've had today's ${state.settings.newPerDay} new cards. The rest of your lesson words wait until tomorrow; you can raise the daily number in Moi.`) : null,
       h('div', { class: 'done-links' },
-        h('a', { class: 'btn primary', href: '#/watch' }, 'Watch a scene'),
+        nextL ? h('a', { class: 'btn primary', href: `#/learn/${nextL.id}` }, `Lesson ${lessonNumber(nextL.id)}: ${nextL.fr}`) : null,
         h('a', { class: 'btn ghost', href: '#/practice' }, 'Practise'))));
   }
 
