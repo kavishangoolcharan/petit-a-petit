@@ -1,7 +1,9 @@
 import { h, header, toast, sheet } from '../ui.js';
 import { state, save, replaceState, resetAll, dayKey } from '../store.js';
 import { knownWords, coverage } from '../srs.js';
-import { frVoices, onVoices, speak, canSpeak, canListen, voiceQuality } from '../speech.js';
+import { frVoices, onVoices, speak, canSpeak, canListen, voiceQuality, nativeVoices, openVoiceInstall } from '../speech.js';
+import { NATIVE, PLATFORM, shareFile, APK_URL } from '../native.js';
+import { BUILD } from '../build.js';
 import { SPEAKERS } from '../data/audio.js';
 import { LESSONS } from '../data/course.js';
 import { doneCount } from '../progress.js';
@@ -53,8 +55,10 @@ export function meView(root) {
     voiceBox.replaceChildren();
     if (!canSpeak) { voiceBox.append(h('p', { class: 'note' }, "This browser can't speak. Audio needs a browser with text-to-speech, like Chrome or Safari.")); return; }
     voiceBox.append(h('p', { class: 'small' }, 'Single words and set phrases play real recordings by native French speakers. Full sentences use your phone\'s own French voice; a high-quality one makes a big difference.'));
+    const install = PLATFORM === 'android' && nativeVoices
+      ? h('button', { class: 'btn ghost small', onclick: openVoiceInstall }, 'Install French voices') : null;
     if (!all.length) {
-      voiceBox.append(h('p', { class: 'note' }, 'No French voice found on this device yet. ', voiceHowTo()));
+      voiceBox.append(h('p', { class: 'note' }, 'No French voice found on this device yet. ', voiceHowTo()), install || '');
       return;
     }
     const sel = h('select', { class: 'select', 'aria-label': 'Voice' },
@@ -64,6 +68,7 @@ export function meView(root) {
     voiceBox.append(h('label', { class: 'set-row col' }, h('span', null, 'Voice'), sel),
       h('button', { class: 'btn ghost small', onclick: () => speak('Bonjour ! Je suis ta voix française.') }, 'Test voice'));
     if (!all.some((v) => voiceQuality(v) === 'high')) voiceBox.append(h('p', { class: 'note' }, 'For more natural sentences, install a better French voice. ', voiceHowTo()));
+    if (install) voiceBox.append(install);
   }
   renderVoices();
   const off = onVoices(renderVoices);
@@ -92,7 +97,9 @@ export function meView(root) {
   };
   root.append(h('section', { class: 'card-sec' },
     h('h3', null, 'Your data'),
-    h('p', { class: 'small muted' }, 'Progress is saved only on this device. Save a backup file now and then, especially before changing phones.'),
+    h('p', { class: 'small muted' }, NATIVE
+      ? 'Progress is saved only in this app on this phone. Save a backup now and then (to Drive, Files or email), especially before changing phones.'
+      : 'Progress is saved only on this device. Save a backup file now and then, especially before changing phones.'),
     h('div', { class: 'done-links' },
       h('button', { class: 'btn ghost', onclick: exportData }, 'Save backup'),
       h('button', { class: 'btn ghost', onclick: () => fileIn.click() }, 'Restore backup'), fileIn),
@@ -104,6 +111,8 @@ export function meView(root) {
     h('p', { class: 'small muted' }, `Word recordings come from volunteers on Lingua Libre and Wiktionary, shared on Wikimedia Commons under Creative Commons licences. Thank you to all ${SPEAKERS.length} speakers:`),
     h('details', { class: 'credits' }, h('summary', null, 'Show names'),
       h('p', { class: 'small' }, SPEAKERS.map(([who, where, lic]) => `${who}${where ? ` (${where})` : ''}, ${lic}`).join(' · ')))));
+
+  root.append(appSection());
 
   root.append(h('section', { class: 'about' },
     h('p', { class: 'fr about-title' }, 'Petit à petit'),
@@ -141,9 +150,33 @@ function toggle(label, val, set, help) {
   return h('label', { class: 'set-row' }, h('span', { class: 'set-txt' }, label, help ? h('span', { class: 'small muted block' }, help) : null), input);
 }
 
+function appSection() {
+  const sec = h('section', { class: 'card-sec' }, h('h3', null, NATIVE ? 'App version' : 'Get the app'));
+  if (NATIVE) {
+    sec.append(h('p', { class: 'small muted' }, `Version 1.${BUILD}`));
+    if (PLATFORM === 'android' && state.appUpdate > BUILD) {
+      sec.append(h('p', { class: 'small' }, `Version 1.${state.appUpdate} is ready. Download it and open the file to update: your progress stays.`),
+        h('a', { class: 'btn primary small', href: APK_URL, target: '_blank', rel: 'noopener' }, 'Download the new version'));
+    }
+    return sec;
+  }
+  sec.append(h('p', { class: 'small' }, 'Android: install Petit à petit as a regular app, with no browser around it.'),
+    h('a', { class: 'btn ghost small', href: APK_URL, rel: 'noopener' }, 'Download for Android'),
+    h('p', { class: 'small muted' }, 'Open the downloaded file to install it. Your phone may ask you to allow installs from your browser first. The app keeps its own progress: move yours over with Save backup and Restore backup.'));
+  return sec;
+}
+
 function exportData() {
-  const blob = new Blob([JSON.stringify(state)], { type: 'application/json' });
-  const a = h('a', { href: URL.createObjectURL(blob), download: `petit-a-petit-backup-${dayKey()}.json` });
+  const json = JSON.stringify(state);
+  const name = `petit-a-petit-backup-${dayKey()}.json`;
+  if (NATIVE) {
+    shareFile(name, json, 'Petit à petit backup').catch((e) => {
+      if (!/cancel/i.test(String(e?.message || e))) toast("Couldn't save the backup. Try again.");
+    });
+    return;
+  }
+  const blob = new Blob([json], { type: 'application/json' });
+  const a = h('a', { href: URL.createObjectURL(blob), download: name });
   document.body.append(a);
   a.click();
   a.remove();

@@ -1,0 +1,52 @@
+name: iPhone app
+
+on:
+  push:
+    branches: [main, native-app]
+    paths-ignore: ['README.md']
+  workflow_dispatch:
+
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: true
+
+# Builds the iPhone app and opens it on a simulated iPhone. Installing it on a real
+# iPhone needs an Apple Developer account to sign it (see native/README.md).
+jobs:
+  simulator:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: native/package-lock.json
+      - name: Copy the web app into the iPhone project
+        working-directory: native
+        run: |
+          npm ci
+          node scripts/copy-web.mjs
+          npx cap sync ios
+      - name: Build for the iPhone simulator
+        working-directory: native/ios/App
+        run: |
+          xcodebuild -project App.xcodeproj -scheme App -configuration Debug \
+            -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath build CODE_SIGNING_ALLOWED=NO build | tail -20
+      - name: Open it on a simulated iPhone
+        run: |
+          mkdir -p ios-smoke
+          UDID=$(xcrun simctl list devices available -j | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; print([x['udid'] for k,v in d.items() if 'iOS' in k for x in v if x['name'].startswith('iPhone')][-1])")
+          xcrun simctl boot "$UDID"
+          xcrun simctl bootstatus "$UDID" -b
+          xcrun simctl install "$UDID" native/ios/App/build/Build/Products/Debug-iphonesimulator/App.app
+          (xcrun simctl launch --console-pty "$UDID" io.github.kavishangoolcharan.petitapetit > ios-smoke/console.txt 2>&1 &)
+          sleep 25
+          xcrun simctl io "$UDID" screenshot ios-smoke/welcome.png
+          cat ios-smoke/console.txt | tail -40
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ios-smoke
+          path: ios-smoke

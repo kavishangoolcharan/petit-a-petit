@@ -10,6 +10,8 @@ import { learnList, lessonPlayer } from './views/learn.js';
 import { watchList, scenePlayer } from './views/watch.js';
 import { practiceHub, practiceDrill } from './views/practice.js';
 import { meView } from './views/me.js';
+import { NATIVE, PLATFORM, handleBackButton, latestAppBuild } from './native.js';
+import { BUILD } from './build.js';
 
 const main = document.getElementById('main');
 const nav = document.getElementById('tabs');
@@ -109,7 +111,23 @@ onMissingVoice(() => toast('This phone has no French voice yet, so sentences may
 window.addEventListener('hashchange', route);
 route();
 
-if ('serviceWorker' in navigator && location.protocol !== 'file:') {
+if (NATIVE) {
+  document.documentElement.dataset.native = PLATFORM;
+  handleBackButton();
+  // The Android app isn't in an app store: once a day, check whether a newer version was published.
+  if (PLATFORM === 'android' && BUILD && state.updateCheck !== dayKeyNow()) {
+    latestAppBuild().then((latest) => {
+      state.updateCheck = dayKeyNow();
+      state.appUpdate = latest > BUILD ? latest : 0;
+      save();
+      if (state.appUpdate) toast('A new version of the app is ready. Get it from Moi › App version.');
+    });
+  }
+}
+
+function dayKeyNow() { return new Date().toISOString().slice(0, 10); }
+
+if ('serviceWorker' in navigator && location.protocol !== 'file:' && !NATIVE) {
   const hadController = !!navigator.serviceWorker.controller;
   navigator.serviceWorker.register('./sw.js').catch(() => { /* offline mode unavailable */ });
   // When an update finishes installing, switch to it right away unless you're mid-lesson or mid-drill.

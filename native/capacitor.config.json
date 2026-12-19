@@ -1,0 +1,7 @@
+{
+  "appId": "io.github.kavishangoolcharan.petitapetit",
+  "appName": "Petit à petit",
+  "webDir": "www",
+  "android": { "allowMixedContent": false },
+  "ios": { "contentInset": "never" }
+}

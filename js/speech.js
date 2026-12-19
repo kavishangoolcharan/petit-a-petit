@@ -3,14 +3,30 @@
 // own French text-to-speech voice, which works offline once a French voice is installed.
 import { state } from './store.js';
 import { AUDIO, AUDIO_BASE, SPEAKERS } from './data/audio.js';
+import { PLATFORM, hasPlugin, call, on } from './native.js';
 
-const synth = 'speechSynthesis' in window ? window.speechSynthesis : null;
+// Inside the installed app, the phone's own speech engine is reached through a plugin,
+// because Android's built-in web view can't speak or listen by itself.
+const nativeTTS = hasPlugin('TextToSpeech');
+const nativeSR = hasPlugin('SpeechRecognition');
+const synth = nativeTTS ? null : ('speechSynthesis' in window ? window.speechSynthesis : null);
 let voices = [];
 let allVoiceCount = 0;
 let current = null; // keep a reference so Chrome doesn't garbage-collect the utterance
 const listeners = new Set();
 let missingVoiceHandler = null;
 let warnedMissing = false;
+
+async function loadNativeVoices(attempt = 0) {
+  try {
+    const { voices: all = [] } = await call('TextToSpeech', 'getSupportedVoices');
+    // The speech engine can take a moment to start: try again shortly if it isn't ready.
+    if (!all.length && attempt < 4) { setTimeout(() => loadNativeVoices(attempt + 1), 1500); return; }
+    allVoiceCount = all.length;
+    voices = all.map((v, index) => ({ ...v, index })).filter((v) => /^fr([-_]|$)/i.test(v.lang));
+    listeners.forEach((fn) => fn(voices));
+  } catch { /* no speech engine */ }
+}
 
 function loadVoices() {
   if (!synth) return;
@@ -107,8 +123,16 @@ if (synth) {
   loadVoices();
   synth.addEventListener?.('voiceschanged', loadVoices);
 }
+let boundaryFn = null;
+if (nativeTTS) {
+  loadNativeVoices();
+  on('TextToSpeech', 'onRangeStart', (d) => boundaryFn?.(d.start));
+}
 
-export const canSpeak = !!synth;
+export const canSpeak = !!synth || nativeTTS;
+export const nativeVoices = nativeTTS;
+/** Android: opens the phone's screen for installing speech voices. */
+export const openVoiceInstall = () => call('TextToSpeech', 'openInstall').catch(() => {});
 export const frVoices = () => voices;
 export const onVoices = (fn) => { listeners.add(fn); return () => listeners.delete(fn); };
 
@@ -152,7 +176,37 @@ export const voiceQuality = (v) => (quality(v) >= 3 ? 'high' : quality(v) >= 1 ?
  * Speak French text. Options: rate, pitch, gender ('m'/'f' for scene characters),
  * onboundary(charIndex), onend(), onstart().
  */
+let nativeToken = 0;
+function speakNative(text, opts) {
+  playToken++;
+  audioEl?.pause();
+  const my = ++nativeToken;
+  if (allVoiceCount && !voices.length && !warnedMissing) { warnedMissing = true; missingVoiceHandler?.(); }
+  const v = pickVoice(opts.gender);
+  const genderMatched = v && opts.gender && guessGender(v.name) === opts.gender;
+  let ended = false;
+  const finish = () => {
+    if (ended || my !== nativeToken) return;
+    ended = true;
+    boundaryFn = null;
+    opts.onend?.();
+  };
+  boundaryFn = opts.onboundary || null;
+  opts.onstart?.();
+  call('TextToSpeech', 'speak', {
+    text,
+    lang: v ? v.lang : state.settings.accent,
+    voice: v ? v.index : undefined,
+    rate: opts.rate ?? state.settings.rate,
+    pitch: genderMatched ? 1 : (opts.pitch ?? 1),
+    category: 'playback',
+    queueStrategy: 0,
+  }).then(finish, finish);
+  return { text };
+}
+
 export function speak(text, opts = {}) {
+  if (nativeTTS) return speakNative(text, opts);
   if (!synth) { opts.onend?.(); return null; }
   playToken++;
   audioEl?.pause();
@@ -193,17 +247,54 @@ export function stopSpeaking() {
   playToken++;
   audioEl?.pause();
   synth?.cancel();
+  if (nativeTTS) { nativeToken++; boundaryFn = null; call('TextToSpeech', 'stop').catch(() => {}); }
 }
 
 export const slowRate = () => Math.max(0.5, state.settings.rate - 0.3);
 
 // ---- speech recognition (for speaking practice) ---------------------------
-const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
-export const canListen = !!Recognition;
+const Recognition = nativeSR ? null : (window.SpeechRecognition || window.webkitSpeechRecognition);
+export const canListen = nativeSR || !!Recognition;
 let rec = null;
+let nativeStop = null;
+
+async function listenNative() {
+  stopSpeaking();
+  const perm = await call('SpeechRecognition', 'requestPermissions');
+  if (perm.speechRecognition !== 'granted') throw new Error('not-allowed');
+  const language = state.settings.accent;
+  if (PLATFORM !== 'ios') {
+    // Android stops by itself when you stop talking.
+    nativeStop = () => call('SpeechRecognition', 'stop').catch(() => {});
+    const { matches = [] } = await call('SpeechRecognition', 'start', { language, maxResults: 5, partialResults: false, popup: false });
+    return matches;
+  }
+  // iPhone keeps listening until told to stop: stop after a short pause in speech.
+  return new Promise((resolve, reject) => {
+    let last = [];
+    let timer = null;
+    const stop = () => call('SpeechRecognition', 'stop').catch(() => {});
+    nativeStop = stop;
+    const offPartial = on('SpeechRecognition', 'partialResults', (d) => {
+      if (d.matches?.length) last = d.matches;
+      clearTimeout(timer);
+      timer = setTimeout(stop, 1300);
+    });
+    const offState = on('SpeechRecognition', 'listeningState', (d) => {
+      if (d.status !== 'stopped') return;
+      clearTimeout(timer);
+      offPartial(); offState();
+      resolve(last);
+    });
+    call('SpeechRecognition', 'start', { language, maxResults: 5, partialResults: true, popup: false })
+      .then(() => { timer = setTimeout(stop, 7000); })
+      .catch((e) => { offPartial(); offState(); reject(e); });
+  });
+}
 
 /** Listens for one phrase. Resolves with alternative transcripts (best first). */
 export function listen() {
+  if (nativeSR) return listenNative();
   return new Promise((resolve, reject) => {
     if (!Recognition) { reject(new Error('unsupported')); return; }
     stopSpeaking();
@@ -223,4 +314,7 @@ export function listen() {
   });
 }
 
-export function stopListening() { try { rec?.stop(); } catch { /* already stopped */ } }
+export function stopListening() {
+  if (nativeSR) { nativeStop?.(); return; }
+  try { rec?.stop(); } catch { /* already stopped */ }
+}

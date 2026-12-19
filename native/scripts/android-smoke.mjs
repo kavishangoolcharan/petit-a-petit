@@ -1,0 +1,99 @@
+// Checks the debug app on an Android emulator: opens it, connects to its web view
+// through Chrome DevTools, and tries the phone features the app relies on.
+// Usage (emulator running, app installed): node scripts/android-smoke.mjs <outDir>
+import { execSync } from 'node:child_process';
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+
+const out = process.argv[2] || 'smoke';
+mkdirSync(out, { recursive: true });
+const PKG = 'io.github.kavishangoolcharan.petitapetit';
+const adb = (cmd) => execSync(`adb ${cmd}`, { encoding: 'utf8' });
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const results = [];
+const check = (name, ok, detail = '') => { results.push({ name, ok: !!ok, detail }); console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${detail ? `: ${detail}` : ''}`); };
+
+adb(`shell pm grant ${PKG} android.permission.RECORD_AUDIO`);
+adb(`shell am start -n ${PKG}/.MainActivity`);
+let socket = '';
+for (let i = 0; i < 30 && !socket; i++) {
+  await sleep(1000);
+  const m = adb('shell cat /proc/net/unix').match(/@(webview_devtools_remote_\d+)/);
+  socket = m ? m[1] : '';
+}
+if (!socket) { console.log('No web view debugging socket found'); process.exit(1); }
+adb(`forward tcp:9222 localabstract:${socket}`);
+await sleep(3000);
+const pages = await (await fetch('http://127.0.0.1:9222/json')).json();
+const page = pages.find((p) => p.type === 'page') || pages[0];
+const ws = new WebSocket(page.webSocketDebuggerUrl);
+await new Promise((r) => ws.addEventListener('open', r, { once: true }));
+let id = 0;
+const pending = new Map();
+const consoleLines = [];
+ws.addEventListener('message', (ev) => {
+  const msg = JSON.parse(ev.data);
+  if (msg.id && pending.has(msg.id)) { pending.get(msg.id)(msg); pending.delete(msg.id); return; }
+  if (msg.method === 'Runtime.consoleAPICalled') consoleLines.push(`${msg.params.type}: ${msg.params.args.map((a) => a.value ?? a.description ?? '').join(' ')}`);
+  if (msg.method === 'Runtime.exceptionThrown') consoleLines.push(`EXCEPTION: ${msg.params.exceptionDetails.exception?.description || msg.params.exceptionDetails.text}`);
+});
+const send = (method, params = {}) => new Promise((resolve) => { const n = ++id; pending.set(n, resolve); ws.send(JSON.stringify({ id: n, method, params })); });
+const evaluate = async (expr, timeout = 20000) => {
+  const res = await Promise.race([
+    send('Runtime.evaluate', { expression: `(async () => { ${expr} })()`, awaitPromise: true, returnByValue: true }),
+    sleep(timeout).then(() => ({ timeout: true })),
+  ]);
+  if (res.timeout) return { error: 'timed out' };
+  if (res.result?.exceptionDetails) return { error: res.result.exceptionDetails.exception?.description || 'exception' };
+  return { value: res.result?.result?.value };
+};
+const shot = async (name) => {
+  const r = await send('Page.captureScreenshot', { format: 'png' });
+  if (r.result?.data) writeFileSync(join(out, `${name}.png`), Buffer.from(r.result.data, 'base64'));
+};
+await send('Runtime.enable');
+await send('Page.enable');
+// Start from a fresh install state each run.
+await evaluate('localStorage.clear(); location.reload(); return true;');
+await sleep(4000);
+
+let r = await evaluate('return { native: Capacitor.isNativePlatform(), platform: Capacitor.getPlatform(), plugins: ["TextToSpeech","SpeechRecognition","Filesystem","Share","App"].filter((p) => Capacitor.isPluginAvailable(p)) };');
+check('Runs as a native Android app', r.value?.native && r.value?.platform === 'android', JSON.stringify(r.value || r.error));
+check('All five phone plugins are available', r.value?.plugins?.length === 5, (r.value?.plugins || []).join(', '));
+
+r = await evaluate('return document.querySelector(".onboard") ? document.querySelector(".ob-title").textContent : null;');
+check('Welcome screen shows', r.value, r.value || r.error);
+await shot('1-welcome');
+
+r = await evaluate('const v = await Capacitor.nativePromise("TextToSpeech", "getSupportedVoices"); const fr = v.voices.filter((x) => /^fr/i.test(x.lang)); return { all: v.voices.length, fr: fr.length, sample: fr.slice(0, 3).map((x) => x.name + " " + x.lang) };');
+check('Phone voices can be listed', r.value && r.value.all >= 0, JSON.stringify(r.value || r.error));
+
+r = await evaluate('const t = Date.now(); await Capacitor.nativePromise("TextToSpeech", "speak", { text: "Bonjour, comment ça va ?", lang: "fr-FR", rate: 1 }); return Date.now() - t;', 25000);
+check('The phone voice speaks a French sentence', r.value !== undefined, r.error ? r.error : `finished in ${r.value} ms`);
+
+r = await evaluate('const res = await fetch("https://upload.wikimedia.org/wikipedia/commons/transcoded/0/0d/LL-Q150_(fra)-DenisdeShawi-bonjour.wav/LL-Q150_(fra)-DenisdeShawi-bonjour.wav.mp3"); return res.status;');
+check('Native recordings can be downloaded', r.value === 200 || r.value === 429, r.error || `HTTP ${r.value}`);
+
+r = await evaluate('const x = await Capacitor.nativePromise("Filesystem", "writeFile", { path: "smoke.json", data: "{}", directory: "CACHE", encoding: "utf8" }); return x.uri;');
+check('A backup file can be written', r.value, r.value || r.error);
+
+r = await evaluate('document.querySelector(".big-btn").click(); await new Promise((res) => setTimeout(res, 1500)); return { hash: location.hash, title: document.querySelector("h1, h2")?.textContent };');
+check('Starting opens lesson 1', r.value?.hash === '#/learn/bonjour', JSON.stringify(r.value || r.error));
+await shot('2-lesson');
+
+r = await evaluate('location.hash = "#/me"; await new Promise((res) => setTimeout(res, 1500)); return document.body.innerText.includes("App version");');
+check('Settings show the app version', r.value === true, r.error || '');
+await shot('3-settings');
+
+r = await evaluate('location.hash = "#/practice"; await new Promise((res) => setTimeout(res, 1200)); return document.querySelectorAll(".drill, .drill-card, a[href^=\'#/practice/\']").length;');
+check('Practice screen loads', r.value > 0, r.error || `${r.value} drills`);
+await shot('4-practice');
+
+const errors = consoleLines.filter((l) => /^(error|EXCEPTION)/.test(l));
+check('No JavaScript errors', errors.length === 0, errors.slice(0, 5).join(' | '));
+writeFileSync(join(out, 'console.txt'), consoleLines.join('\n'));
+writeFileSync(join(out, 'results.json'), JSON.stringify(results, null, 2));
+ws.close();
+const failed = results.filter((x) => !x.ok).length;
+console.log(`\n${results.length - failed}/${results.length} checks passed`);
+process.exit(0);

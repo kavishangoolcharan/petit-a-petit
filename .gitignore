@@ -1,0 +1,5 @@
+native/node_modules/
+native/www/
+native/android/app/src/main/assets/public/
+native/ios/App/CapApp-SPM/symlinks/
+.playwright-mcp/
