@@ -68,8 +68,9 @@ await shot('1-welcome');
 r = await evaluate('const v = await Capacitor.nativePromise("TextToSpeech", "getSupportedVoices"); const fr = v.voices.filter((x) => /^fr/i.test(x.lang)); return { all: v.voices.length, fr: fr.length, sample: fr.slice(0, 3).map((x) => x.name + " " + x.lang) };');
 check('Phone voices can be listed', r.value && r.value.all >= 0, JSON.stringify(r.value || r.error));
 
-r = await evaluate('const t = Date.now(); await Capacitor.nativePromise("TextToSpeech", "speak", { text: "Bonjour, comment ça va ?", lang: "fr-FR", rate: 1 }); return Date.now() - t;', 25000);
-check('The phone voice speaks a French sentence', r.value !== undefined, r.error ? r.error : `finished in ${r.value} ms`);
+// Like the app, try once more if the speech engine rejects the first sentence while starting up.
+r = await evaluate('const say = () => Capacitor.nativePromise("TextToSpeech", "speak", { text: "Bonjour, comment ça va ?", lang: "fr-FR", rate: 1 }); const t = Date.now(); let note = ""; try { await say(); } catch (e) { note = " (second try)"; await new Promise((res) => setTimeout(res, 700)); await say(); } return `finished in ${Date.now() - t} ms${note}`;', 30000);
+check('The phone voice speaks a French sentence', r.value !== undefined, r.error ? r.error : r.value);
 
 r = await evaluate('const { AUDIO, AUDIO_BASE } = await import("./js/data/audio.js"); const e = AUDIO.bonjour.ca || AUDIO.bonjour.fr; const res = await fetch(`${AUDIO_BASE}${e[0]}/${e[1]}/${e[1]}.mp3`); return res.status;');
 check('Native recordings can be downloaded', r.value === 200 || r.value === 429, r.error || `HTTP ${r.value}`);

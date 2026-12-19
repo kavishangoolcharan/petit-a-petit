@@ -195,7 +195,7 @@ function speakNative(text, opts) {
   };
   boundaryFn = opts.onboundary || null;
   opts.onstart?.();
-  call('TextToSpeech', 'speak', {
+  const args = {
     text,
     lang: v ? v.lang : state.settings.accent,
     voice: v ? v.index : undefined,
@@ -203,7 +203,12 @@ function speakNative(text, opts) {
     pitch: genderMatched ? 1 : (opts.pitch ?? 1),
     category: 'playback',
     queueStrategy: 0,
-  }).then(finish, finish);
+  };
+  // A speech engine that is still starting up can reject a sentence: try once more.
+  call('TextToSpeech', 'speak', args).then(finish, () => {
+    if (my !== nativeToken) return;
+    setTimeout(() => { if (my === nativeToken) call('TextToSpeech', 'speak', args).then(finish, finish); }, 700);
+  });
   return { text };
 }
 
