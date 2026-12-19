@@ -432,7 +432,7 @@ function tcfDrill(body) {
     body.replaceChildren(
       h('div', { class: 'tcf-card seyes' },
         h('p', { class: 'eyebrow' }, `${t.mode === 'oral' ? 'Expression orale' : 'Expression écrite'} · tâche ${t.n} · ${t.fr}`),
-        h('p', { class: 'tcf-prompt fr', lang: 'fr' }, p.fr), en, enBtn),
+        p.fr.split(/ (?=Document 2 :|Présentez les deux)/).map((part) => h('p', { class: 'tcf-prompt fr', lang: 'fr' }, part)), en, enBtn),
       h('div', { class: 'tcf-timer' }, status, clock),
       h('details', { class: 'tip seyes' }, h('summary', null, 'Phrases worth using'),
         h('ul', { class: 'tcf-phrases' }, TCF_PHRASES[taskId].map((x) => h('li', null,
