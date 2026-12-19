@@ -89,7 +89,12 @@ r = await evaluate('location.hash = "#/practice"; await new Promise((res) => set
 check('Practice screen loads', r.value > 0, r.error || `${r.value} drills`);
 await shot('4-practice');
 
-const errors = consoleLines.filter((l) => /^(error|EXCEPTION)/.test(l));
+r = await evaluate('await new Promise((res) => setTimeout(res, 6000)); const sp = await import("./js/speech.js"); return sp.frVoices().length;', 30000);
+check("The app's voice list fills in", r.value > 0, r.error || `${r.value} French voices`);
+
+// Capacitor's debug build logs every failed native call as an error (for example the voice
+// list before the speech engine is ready, which the app retries). Count real errors only.
+const errors = consoleLines.filter((l, i) => /^(error|EXCEPTION)/.test(l) && !/^startGroupCollapsed: %cresult/.test(consoleLines[i - 1] || ''));
 check('No JavaScript errors', errors.length === 0, errors.slice(0, 5).join(' | '));
 writeFileSync(join(out, 'console.txt'), consoleLines.join('\n'));
 writeFileSync(join(out, 'results.json'), JSON.stringify(results, null, 2));

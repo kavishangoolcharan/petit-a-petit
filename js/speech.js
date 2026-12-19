@@ -18,14 +18,16 @@ let missingVoiceHandler = null;
 let warnedMissing = false;
 
 async function loadNativeVoices(attempt = 0) {
+  // The phone's speech engine can take a few seconds to start: until it's ready the list
+  // is empty or the call fails, so try again a few times.
+  const retry = () => { if (attempt < 8) setTimeout(() => loadNativeVoices(attempt + 1), 1500); };
   try {
     const { voices: all = [] } = await call('TextToSpeech', 'getSupportedVoices');
-    // The speech engine can take a moment to start: try again shortly if it isn't ready.
-    if (!all.length && attempt < 4) { setTimeout(() => loadNativeVoices(attempt + 1), 1500); return; }
+    if (!all.length) { retry(); return; }
     allVoiceCount = all.length;
     voices = all.map((v, index) => ({ ...v, index })).filter((v) => /^fr([-_]|$)/i.test(v.lang));
     listeners.forEach((fn) => fn(voices));
-  } catch { /* no speech engine */ }
+  } catch { retry(); }
 }
 
 function loadVoices() {
