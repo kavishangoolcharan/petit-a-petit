@@ -500,6 +500,60 @@ téléphoner|to phone, to call|v|Je téléphone à ma mère.|I'm calling my moth
 réserver|to book, to reserve|v|J'aimerais réserver une table.|I'd like to book a table.
 se coucher|to go to bed|v|Je me couche à onze heures.|I go to bed at eleven.
 s'habiller|to get dressed|v|Je m'habille vite le matin.|I get dressed quickly in the morning.
+tourner|to turn|v|Tournez à gauche au feu.|Turn left at the light.
+continuer|to continue, to keep going|v|Continuez tout droit.|Keep going straight.
+s'inquiéter|to worry|v|Ne t'inquiète pas, ça va aller.|Don't worry, it'll be fine.
+lequel/laquelle|which one|pron|Laquelle préfères-tu ?|Which one do you prefer?
+mieux|better (adverb)|adv|Je me sens mieux.|I feel better.
+pire|worse|adj|C'est pire qu'hier.|It's worse than yesterday.
+lentement|slowly|adv|Parlez plus lentement, s'il vous plaît.|Please speak more slowly.
+dont|of which, whose|pron|Le livre dont je parle est ici.|The book I'm talking about is here.
+celui/celle|the one|pron|Je préfère celui-ci.|I prefer this one.
+venir de|to have just (done)|phr|Je viens de manger.|I just ate.
+en train de|in the middle of (doing)|phr|Je suis en train de cuisiner.|I'm busy cooking.
+chacun/chacune|each one, everyone|pron|Chacun a son avis.|Everyone has their own opinion.
+quelques|a few, some|det|J'ai quelques questions.|I have a few questions.
+pourtant|yet, however|adv|Il est riche, et pourtant il n'est pas heureux.|He's rich, and yet he isn't happy.
+cependant|however|adv|Cependant, il faut rester prudent.|However, we must stay careful.
+d'abord|first, at first|adv|D'abord, on mange.|First, we eat.
+puisque|since (because)|conj|Puisque tu es là, aide-moi.|Since you're here, help me.
+grâce à|thanks to|prep|J'ai réussi grâce à toi.|I succeeded thanks to you.
+à cause de|because of|prep|Le vol est annulé à cause de la neige.|The flight is cancelled because of the snow.
+avis|opinion|m|À mon avis, c'est une bonne idée.|In my opinion, it's a good idea.
+regretter|to regret, to be sorry|v|Je regrette, je ne peux pas venir.|I'm sorry, I can't come.
+dès que|as soon as|conj|Appelle-moi dès que tu arrives.|Call me as soon as you arrive.
+lorsque|when (formal)|conj|Lorsque vous aurez terminé, vous pourrez partir.|When you've finished, you may leave.
+pour que|so that (+ subjonctif)|conj|Je parle lentement pour que tu comprennes.|I speak slowly so that you understand.
+bien que|although (+ subjonctif)|conj|Bien qu'il soit tard, je continue.|Although it's late, I'm carrying on.
+avant que|before (+ subjonctif)|conj|Pars avant qu'il pleuve.|Leave before it rains.
+à condition que|provided that (+ subjonctif)|conj|Je viens, à condition que tu conduises.|I'll come, provided that you drive.
+sans que|without (+ subjonctif)|conj|Il est parti sans que je le voie.|He left without my seeing him.
+construire|to build|v|Ils construisent une maison.|They're building a house.
+réparer|to repair, to fix|v|Je dois faire réparer mon vélo.|I need to get my bike repaired.
+madame|madam, Mrs.|f|Bonjour, madame !|Hello, madam!
+monsieur|sir, Mr.|m|Merci, monsieur.|Thank you, sir.
+cordialement|kind regards (emails)|adv|Cordialement, Alex|Kind regards, Alex
+augmenter|to increase, to rise|v|Les prix augmentent.|Prices are rising.
+diminuer|to decrease, to go down|v|Le chômage diminue.|Unemployment is going down.
+développer|to develop|v|Il faut développer les transports en commun.|We need to develop public transit.
+effectuer|to carry out, to make|v|Le paiement a été effectué.|The payment has been made.
+affirmer|to state, to assert|v|Il affirme que c'est vrai.|He states that it's true.
+posséder|to own, to possess|v|Elle possède deux voitures.|She owns two cars.
+souligner|to stress, to underline|v|Je tiens à souligner ce point.|I want to stress this point.
+constater|to notice, to observe|v|On constate une hausse des prix.|We can see a rise in prices.
+permettre|to allow, to make possible|v|Ce projet permet de réduire la pollution.|This project makes it possible to reduce pollution.
+ainsi|thus, in this way|adv|C'est ainsi que j'ai appris.|That's how I learned.
+néanmoins|nevertheless|adv|C'est cher ; néanmoins, ça vaut la peine.|It's expensive; nevertheless, it's worth it.
+toutefois|however|adv|Toutefois, il faut être prudent.|However, one must be careful.
+en revanche|on the other hand|adv|En revanche, la campagne est calme.|On the other hand, the countryside is quiet.
+d'ailleurs|besides, moreover|adv|D'ailleurs, il ne m'a jamais rappelé.|Besides, he never called me back.
+par conséquent|as a result, therefore|adv|Par conséquent, les prix augmentent.|As a result, prices are rising.
+certes|admittedly, certainly|adv|Certes, c'est difficile, mais c'est possible.|Admittedly, it's hard, but it's possible.
+roi|king|m|Il était une fois un roi.|Once upon a time there was a king.
+actuellement|currently, at the moment|adv|Actuellement, je travaille à Toronto.|Currently, I work in Toronto.
+librairie|bookshop|f|J'ai acheté ce livre à la librairie.|I bought this book at the bookshop.
+bibliothèque|library|f|J'emprunte des livres à la bibliothèque.|I borrow books at the library.
+assister à|to attend (an event)|phr|J'ai assisté à la réunion.|I attended the meeting.
 `;
 
 export const VOCAB = RAW.trim().split('\n').map((line, i) => {

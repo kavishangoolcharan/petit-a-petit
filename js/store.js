@@ -22,6 +22,7 @@ function defaults() {
     nextNew: 0,     // pointer into VOCAB for the next new word
     log: {},        // 'YYYY-MM-DD' -> { rev, newR, newP, scenes, practice, minutes }
     scenes: {},     // scene id -> { done: true, score, at }
+    readings: {},   // reading id -> { score, at }
     best: { rain: 0, gender: 0 },
     created: Date.now(),
   };
@@ -86,7 +87,7 @@ export function bump(field, n = 1) {
 export function streak() {
   const active = (k) => {
     const l = state.log[k];
-    return l && (l.rev || l.newR || l.scenes || l.practice || l.lessons);
+    return l && (l.rev || l.newR || l.scenes || l.practice || l.lessons || l.reading);
   };
   let count = 0;
   let gap = 0;

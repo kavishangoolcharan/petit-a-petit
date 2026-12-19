@@ -2,7 +2,7 @@ import { h, header, toast, sheet } from '../ui.js';
 import { state, save, replaceState, resetAll, dayKey } from '../store.js';
 import { knownWords, coverage } from '../srs.js';
 import { frVoices, onVoices, speak, canSpeak, canListen, voiceQuality, nativeVoices, openVoiceInstall } from '../speech.js';
-import { NATIVE, PLATFORM, shareFile, APK_URL } from '../native.js';
+import { NATIVE, PLATFORM, shareFile, APK_URL, latestAppBuild } from '../native.js';
 import { BUILD } from '../build.js';
 import { SPEAKERS } from '../data/audio.js';
 import { LESSONS } from '../data/course.js';
@@ -160,9 +160,15 @@ function appSection() {
     }
     return sec;
   }
-  sec.append(h('p', { class: 'small' }, 'Android: install Petit à petit as a regular app, with no browser around it.'),
-    h('a', { class: 'btn ghost small', href: APK_URL, rel: 'noopener' }, 'Download for Android'),
-    h('p', { class: 'small muted' }, 'Open the downloaded file to install it. Your phone may ask you to allow installs from your browser first. The app keeps its own progress: move yours over with Save backup and Restore backup.'));
+  // Only offered once an Android build has actually been published on GitHub.
+  sec.hidden = true;
+  latestAppBuild().then((n) => {
+    if (!n) return;
+    sec.append(h('p', { class: 'small' }, 'Android: install Petit à petit as a regular app, with no browser around it.'),
+      h('a', { class: 'btn ghost small', href: APK_URL, rel: 'noopener' }, 'Download for Android'),
+      h('p', { class: 'small muted' }, 'Open the downloaded file to install it. Your phone may ask you to allow installs from your browser first. The app keeps its own progress: move yours over with Save backup and Restore backup.'));
+    sec.hidden = false;
+  });
   return sec;
 }
 

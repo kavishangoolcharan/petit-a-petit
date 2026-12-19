@@ -71,7 +71,7 @@ check('Phone voices can be listed', r.value && r.value.all >= 0, JSON.stringify(
 r = await evaluate('const t = Date.now(); await Capacitor.nativePromise("TextToSpeech", "speak", { text: "Bonjour, comment ça va ?", lang: "fr-FR", rate: 1 }); return Date.now() - t;', 25000);
 check('The phone voice speaks a French sentence', r.value !== undefined, r.error ? r.error : `finished in ${r.value} ms`);
 
-r = await evaluate('const res = await fetch("https://upload.wikimedia.org/wikipedia/commons/transcoded/0/0d/LL-Q150_(fra)-DenisdeShawi-bonjour.wav/LL-Q150_(fra)-DenisdeShawi-bonjour.wav.mp3"); return res.status;');
+r = await evaluate('const { AUDIO, AUDIO_BASE } = await import("./js/data/audio.js"); const e = AUDIO.bonjour.ca || AUDIO.bonjour.fr; const res = await fetch(`${AUDIO_BASE}${e[0]}/${e[1]}/${e[1]}.mp3`); return res.status;');
 check('Native recordings can be downloaded', r.value === 200 || r.value === 429, r.error || `HTTP ${r.value}`);
 
 r = await evaluate('const x = await Capacitor.nativePromise("Filesystem", "writeFile", { path: "smoke.json", data: "{}", directory: "CACHE", encoding: "utf8" }); return x.uri;');

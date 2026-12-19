@@ -6,6 +6,7 @@ import { conjugate, withPronoun, acceptable, DRILL_VERBS, TENSES, TENSE_EN, PERS
 import { speak, say, slowRate, stopSpeaking, canListen, listen, stopListening } from '../speech.js';
 import { state, save, bump } from '../store.js';
 import { micError } from './watch.js';
+import { TCF_TASKS, TCF_PHRASES, TCF_PROMPTS } from '../data/tcf.js';
 import { drillLock, lessonNumber, unlockedTenses, tenseLesson, taughtVerbs, taughtWords, taughtSentences } from '../progress.js';
 
 export const DRILLS = [
@@ -16,6 +17,7 @@ export const DRILLS = [
   { id: 'pluie', fr: 'Pluie de mots', en: 'Word rain game', why: 'Catch falling words by tapping their meaning. Fast recall.' },
   { id: 'transparents', fr: 'Mots transparents', en: 'Words you already know', why: 'English → French patterns: -ty → -té, -ly → -ment, hidden S…' },
   { id: 'astuces', fr: 'Astuces', en: 'Tips & rules', why: 'Pronunciation, false friends, gender rules, Canadian French.' },
+  { id: 'tcf', fr: 'TCF Canada', en: 'Timed speaking and writing tasks', why: 'Exam-style prompts with a timer, phrases worth using and a word counter.' },
 ];
 
 export function practiceHub(root) {
@@ -47,7 +49,7 @@ export function practiceDrill(root, id) {
   }
   const body = h('div', { class: 'drill-body' });
   root.append(body);
-  const fn = { gender: genderDrill, conj: conjDrill, dictee: dictation, repete: shadowing, pluie: wordRain, transparents: patterns, astuces: tips }[id];
+  const fn = { gender: genderDrill, conj: conjDrill, dictee: dictation, repete: shadowing, pluie: wordRain, transparents: patterns, astuces: tips, tcf: tcfDrill }[id];
   return fn(body);
 }
 
@@ -147,7 +149,7 @@ function conjDrill(body) {
       const { inf, t, p } = items[i];
       const v = conjugate(inf);
       const form = v[t][p];
-      const full = withPronoun(v, p, form);
+      const full = withPronoun(v, p, form, t);
       const pron = full.slice(0, full.length - form.length).trim();
       const input = h('input', { class: 'type-in fr', autocomplete: 'off', autocapitalize: 'off', spellcheck: 'false', lang: 'fr', placeholder: '…' });
       const out = h('div', { class: 'conj-out' });
@@ -183,7 +185,7 @@ function conjDrill(body) {
 
 function conjTable(v, t) {
   return h('table', { class: 'conj-table' }, h('tbody', null, PERSONS.map((p, i) => (v[t][i] === '-' ? null : h('tr', null,
-    h('td', { class: 'fr' }, withPronoun(v, i, v[t][i])))))));
+    h('td', { class: 'fr' }, withPronoun(v, i, v[t][i], t)))))));
 }
 
 // ---- sentence pools for listening/speaking --------------------------------
@@ -393,6 +395,125 @@ function patternQuiz(body) {
 }
 
 // ---- Astuces -----------------------------------------------------------------------
+// ---- TCF Canada: timed speaking and writing prompts -------------------------
+function tcfDrill(body) {
+  let timer = null;
+  let lastPrompt = null;
+  const stopTimer = () => { clearInterval(timer); timer = null; };
+  const fmt = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+
+  const choose = () => {
+    stopTimer();
+    body.replaceChildren(h('p', { class: 'small muted' }, 'Pick a task. Each prompt comes with a timer and phrases worth using. Speak out loud, or write in the box. Nothing is graded or saved: the point is to practise under exam conditions.'));
+    for (const mode of ['oral', 'ecrit']) {
+      body.append(h('h3', { class: 'section-h' }, mode === 'oral' ? "À l'oral · Speaking" : "À l'écrit · Writing"),
+        h('div', { class: 'drill-list' }, Object.entries(TCF_TASKS).filter(([, t]) => t.mode === mode).map(([id, t]) => h('button', { class: 'drill tcf-task', onclick: () => run(id) },
+          h('div', { class: 'drill-txt' },
+            h('div', { class: 'drill-fr fr' }, `Tâche ${t.n} · ${t.fr}`),
+            h('div', { class: 'drill-en' }, t.en),
+            h('div', { class: 'drill-why' }, t.mode === 'oral'
+              ? `${t.prep ? `${fmt(t.prep)} to prepare, then ` : ''}${fmt(t.time)} to speak`
+              : `${t.words[0]}–${t.words[1]} words · about ${Math.round(t.time / 60)} minutes`)),
+          h('span', { class: 'drill-go', html: icon.arrow })))));
+    }
+  };
+
+  const run = (taskId) => {
+    stopTimer();
+    const t = TCF_TASKS[taskId];
+    const pool = TCF_PROMPTS.filter((p) => p.task === taskId && p !== lastPrompt);
+    const p = pool[Math.floor(Math.random() * pool.length)];
+    lastPrompt = p;
+    const en = h('p', { class: 'small muted', hidden: true }, p.en);
+    const enBtn = h('button', { class: 'btn ghost small', onclick: () => { en.hidden = !en.hidden; enBtn.textContent = en.hidden ? 'Show English' : 'Hide English'; } }, 'Show English');
+    const status = h('p', { class: 'eyebrow tcf-status' }, 'Prêt ?');
+    const clock = h('div', { class: 'tcf-clock mono', role: 'timer', 'aria-live': 'off' }, fmt(t.mode === 'oral' ? (t.prep || t.time) : t.time));
+    const action = h('div', { class: 'tcf-actions' });
+    body.replaceChildren(
+      h('div', { class: 'tcf-card seyes' },
+        h('p', { class: 'eyebrow' }, `${t.mode === 'oral' ? 'Expression orale' : 'Expression écrite'} · tâche ${t.n} · ${t.fr}`),
+        h('p', { class: 'tcf-prompt fr', lang: 'fr' }, p.fr), en, enBtn),
+      h('div', { class: 'tcf-timer' }, status, clock),
+      h('details', { class: 'tip seyes' }, h('summary', null, 'Phrases worth using'),
+        h('ul', { class: 'tcf-phrases' }, TCF_PHRASES[taskId].map((x) => h('li', null,
+          h('button', { class: 'tcf-phrase fr', lang: 'fr', onclick: () => speak(x.replace(/…/g, ' ')) }, x))))));
+
+    let left = 0;
+    const count = (secs, onDone) => {
+      stopTimer();
+      left = secs;
+      clock.textContent = fmt(left);
+      timer = setInterval(() => {
+        left -= 1;
+        clock.textContent = fmt(Math.max(0, left));
+        clock.classList.toggle('low', left <= 15);
+        if (left <= 0) { stopTimer(); onDone(); }
+      }, 1000);
+    };
+    const btn = (label, fn, cls = 'btn primary') => h('button', { class: cls, onclick: fn }, label);
+
+    if (t.mode === 'oral') {
+      const done = () => {
+        stopTimer();
+        status.textContent = 'Terminé';
+        clock.classList.remove('low');
+        finishPractice();
+        action.replaceChildren(h('p', { class: 'small muted' }, 'How did it go? Did you use past, present and future, a few connectors, and vous throughout? Try the same prompt again tomorrow: it gets easier fast.'));
+        action.append(btn('Another prompt', () => run(taskId)), btn('Other tasks', choose, 'btn ghost'));
+      };
+      const speakNow = () => {
+        status.textContent = 'À vous : parlez à voix haute';
+        count(t.time, done);
+        action.replaceChildren(btn("I'm done", done, 'btn ghost'));
+      };
+      const prepare = () => {
+        status.textContent = 'Préparation : notez vos questions';
+        count(t.prep, speakNow);
+        action.replaceChildren(btn('Start speaking now', speakNow));
+      };
+      action.append(t.prep ? btn(`Start preparing (${fmt(t.prep)})`, prepare) : btn(`Start speaking (${fmt(t.time)})`, speakNow));
+    } else {
+      const [lo, hi] = t.words;
+      const area = h('textarea', { class: 'tcf-write fr', lang: 'fr', rows: 10, placeholder: 'Écrivez ici…', autocapitalize: 'sentences', spellcheck: 'false' });
+      const meter = h('p', { class: 'tcf-meter mono' });
+      const words = () => area.value.trim().split(/\s+/).filter((w) => /[\p{L}\d]/u.test(w)).length;
+      const drawMeter = () => {
+        const n = words();
+        meter.textContent = `${n} words · aim for ${lo}–${hi}`;
+        meter.className = `tcf-meter mono ${n < lo ? '' : n > hi ? 'over' : 'ok'}`;
+      };
+      let started = false;
+      const done = () => {
+        stopTimer();
+        const n = words();
+        status.textContent = 'Terminé';
+        clock.classList.remove('low');
+        finishPractice();
+        action.replaceChildren(h('p', { class: 'small' }, n < lo ? `${n} words: too short for this task. Add an example or one more idea.`
+          : n > hi ? `${n} words: over the limit. Cut repetitions: a text outside the range can lose points.`
+            : `${n} words: inside the range. Now reread for agreement (-e, -s), verb endings and accents.`));
+        action.append(btn('Another prompt', () => run(taskId)), btn('Other tasks', choose, 'btn ghost'));
+      };
+      area.addEventListener('input', () => {
+        drawMeter();
+        if (!started && area.value.trim()) {
+          started = true;
+          status.textContent = 'Le temps passe…';
+          count(t.time, () => { status.textContent = 'Temps écoulé'; });
+        }
+      });
+      drawMeter();
+      body.append(area, accentBar(area), meter);
+      action.append(btn('Done', done, 'btn ghost'));
+      status.textContent = 'The timer starts when you start typing';
+    }
+    body.append(action);
+  };
+
+  choose();
+  return () => stopTimer();
+}
+
 function tips(body) {
   for (const t of TIPS) {
     body.append(h('details', { class: 'tip seyes' },

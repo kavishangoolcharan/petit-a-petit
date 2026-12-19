@@ -10,6 +10,8 @@ export const TENSES = {
   imp: 'imparfait',
   fut: 'futur simple',
   cond: 'conditionnel',
+  pqp: 'plus-que-parfait',
+  subj: 'subjonctif',
 };
 export const TENSE_EN = {
   pres: 'present (I do / I am doing)',
@@ -17,6 +19,8 @@ export const TENSE_EN = {
   imp: 'past, ongoing (I was doing / I used to do)',
   fut: 'future (I will do)',
   cond: 'conditional (I would do)',
+  pqp: 'past before the past (I had done)',
+  subj: 'subjunctive (that I do)',
 };
 
 const IRREG = {
@@ -63,9 +67,27 @@ const IRREG = {
   'payer': { pres: 'paie paies paie payons payez paient', pp: 'payé', fut: 'paier' },
   'envoyer': { pres: 'envoie envoies envoie envoyons envoyez envoient', pp: 'envoyé', fut: 'enverr' },
   "s'asseoir": { pres: 'assieds assieds assied asseyons asseyez asseyent', pp: 'assis', fut: 'assiér' },
+  'construire': { pres: 'construis construis construit construisons construisez construisent', pp: 'construit', fut: 'construir' },
+  'permettre': { pres: 'permets permets permet permettons permettez permettent', pp: 'permis', fut: 'permettr' },
+  'posséder': { pres: 'possède possèdes possède possédons possédez possèdent', pp: 'possédé', fut: 'posséder' },
+  "s'inquiéter": { pres: 'inquiète inquiètes inquiète inquiétons inquiétez inquiètent', pp: 'inquiété', fut: 'inquiéter' },
   'falloir': { pres: '- - faut - - -', pp: 'fallu', fut: 'faudr', imp: 'fall', impersonal: true },
   'pleuvoir': { pres: '- - pleut - - -', pp: 'plu', fut: 'pleuvr', imp: 'pleuv', impersonal: true },
   'neiger': { pres: '- - neige - - -', pp: 'neigé', fut: 'neiger', imp: 'neige', impersonal: true },
+};
+
+// Subjunctive forms that don't follow the rule (ils stem + -e, -es, -e; nous and vous like the imparfait).
+const SUBJ_IRREG = {
+  'être': 'sois sois soit soyons soyez soient',
+  'avoir': 'aie aies ait ayons ayez aient',
+  'aller': 'aille ailles aille allions alliez aillent',
+  'faire': 'fasse fasses fasse fassions fassiez fassent',
+  'pouvoir': 'puisse puisses puisse puissions puissiez puissent',
+  'savoir': 'sache saches sache sachions sachiez sachent',
+  'vouloir': 'veuille veuilles veuille voulions vouliez veuillent',
+  'falloir': '- - faille - - -',
+  'pleuvoir': '- - pleuve - - -',
+  'neiger': '- - neige - - -',
 };
 
 // Verbs that take "être" in the passé composé (plus every reflexive verb).
@@ -123,13 +145,16 @@ export function conjugate(inf) {
   const refl = isReflexive(inf);
   const aux = refl || ETRE.has(bare(inf)) ? 'être' : 'avoir';
   const auxPres = aux === 'être' ? IRREG['être'].pres.split(' ') : IRREG['avoir'].pres.split(' ');
-  const pc = auxPres.map((a, i) => {
-    if (aux === 'être') return `${a} ${base.pp}${i < 3 ? '(e)' : '(e)s'}`;
-    return `${a} ${base.pp}`;
-  });
-  const out = { inf, pres, imp, fut, cond, pc, pp: base.pp, aux, refl, impersonal: !!(ir && ir.impersonal) };
+  const agree = (a, i) => (aux === 'être' ? `${a} ${base.pp}${i < 3 ? '(e)' : '(e)s'}` : `${a} ${base.pp}`);
+  const pc = auxPres.map(agree);
+  const auxImp = aux === 'être' ? ['étais', 'étais', 'était', 'étions', 'étiez', 'étaient'] : ['avais', 'avais', 'avait', 'avions', 'aviez', 'avaient'];
+  const pqp = auxImp.map(agree);
+  const subjStem = pres[5] && pres[5] !== '-' ? pres[5].replace(/ent$/, '') : '';
+  const subj = SUBJ_IRREG[bare(inf)] ? SUBJ_IRREG[bare(inf)].split(' ')
+    : ['e', 'es', 'e', null, null, 'ent'].map((e, i) => (e === null ? imp[i] : subjStem + e));
+  const out = { inf, pres, imp, fut, cond, pc, pqp, subj, pp: base.pp, aux, refl, impersonal: !!(ir && ir.impersonal) };
   if (out.impersonal) {
-    for (const k of ['pres', 'imp', 'fut', 'cond', 'pc']) out[k] = out[k].map((f, i) => (i === 2 ? f : '-'));
+    for (const k of ['pres', 'imp', 'fut', 'cond', 'pc', 'pqp', 'subj']) out[k] = out[k].map((f, i) => (i === 2 ? f : '-'));
   }
   cache.set(inf, out);
   return out;
@@ -146,8 +171,9 @@ const VOWEL = /^[aeiouyàâäéèêëîïôöùûüœh]/i;
 const H_ASPIRE = /^(hockey|haut|huit|héros|honte|hasard|haïr)/i;
 export const startsWithVowel = (w) => VOWEL.test(w) && !H_ASPIRE.test(w);
 
-/** Adds the subject (and reflexive) pronoun: "j'aime", "il se lève", "je me suis levé(e)" */
-export function withPronoun(v, i, form) {
+/** Adds the subject (and reflexive) pronoun: "j'aime", "il se lève", "je me suis levé(e)".
+ *  For the subjunctive (tense 'subj') it also adds que: "que je sois", "qu'il vienne". */
+export function withPronoun(v, i, form, tense = '') {
   let subj = PERSONS[i];
   if (v.impersonal) subj = 'il';
   let words = form;
@@ -155,8 +181,9 @@ export function withPronoun(v, i, form) {
     const r = ['me', 'te', 'se', 'nous', 'vous', 'se'][i];
     words = (r.length === 2 && startsWithVowel(form) ? r[0] + "'" : r + ' ') + form;
   }
-  if (subj === 'je' && startsWithVowel(words)) return "j'" + words;
-  return subj + ' ' + words;
+  const out = subj === 'je' && startsWithVowel(words) ? "j'" + words : subj + ' ' + words;
+  if (tense !== 'subj') return out;
+  return startsWithVowel(out) ? "qu'" + out : 'que ' + out;
 }
 
 /** Every acceptable spelling of a form, for checking typed answers. */

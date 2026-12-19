@@ -10,6 +10,7 @@ import { learnList, lessonPlayer } from './views/learn.js';
 import { watchList, scenePlayer } from './views/watch.js';
 import { practiceHub, practiceDrill } from './views/practice.js';
 import { meView } from './views/me.js';
+import { readingView } from './views/read.js';
 import { NATIVE, PLATFORM, handleBackButton, latestAppBuild } from './native.js';
 import { BUILD } from './build.js';
 
@@ -48,7 +49,7 @@ function route() {
   // Inside a lesson, hide the tab bar so the lesson has the whole screen.
   nav.hidden = section === 'learn' && !!sub;
   document.body.dataset.view = section;
-  drawTabs(section);
+  drawTabs(section === 'read' ? 'watch' : section);
   const page = h('div', { class: `page page-${section}` });
   main.append(page);
 
@@ -57,6 +58,7 @@ function route() {
   else if (section === 'review') cleanup = reviewView(page);
   else if (section === 'watch' && sub) cleanup = scenePlayer(page, sub);
   else if (section === 'watch') cleanup = watchList(page, params);
+  else if (section === 'read' && sub) cleanup = readingView(page, sub);
   else if (section === 'practice' && sub) cleanup = practiceDrill(page, sub);
   else if (section === 'practice') cleanup = practiceHub(page);
   else if (section === 'me') cleanup = meView(page);
@@ -66,10 +68,11 @@ function route() {
 function onboarding(root) {
   const lvl1 = LESSONS.filter((l) => l.level === 1).length;
   const lvl2 = LESSONS.filter((l) => l.level <= 2).length;
+  const lvl4 = LESSONS.filter((l) => l.level <= 4).length;
   const pick = { skip: 0, accent: 'fr-CA', perDay: 10 };
-  const group = (label, options, key) => {
+  const group = (label, options, key, cls = '') => {
     const box = h('div', { class: 'ob-group' }, h('p', { class: 'ob-q' }, label));
-    const row = h('div', { class: 'ob-opts' });
+    const row = h('div', { class: `ob-opts ${cls}` });
     const draw = () => row.replaceChildren(...options.map(([v, title, sub]) => h('button', {
       class: `ob-opt ${pick[key] === v ? 'on' : ''}`, 'aria-pressed': pick[key] === v,
       onclick: () => { pick[key] = v; draw(); if (key === 'accent') { state.settings.accent = v; say('bonjour'); } },
@@ -88,7 +91,8 @@ function onboarding(root) {
       [0, 'Brand new', 'Start at lesson 1'],
       [lvl1, 'I know the basics', `Skip level 1 (${lvl1} lessons)`],
       [lvl2, 'Intermediate', `Skip levels 1 and 2 (${lvl2} lessons)`],
-    ], 'skip'),
+      [lvl4, 'Upper intermediate', `Skip levels 1 to 4 (${lvl4} lessons), start at B1`],
+    ], 'skip', 'two'),
     group('Which French do you want to hear?', [['fr-CA', 'Canada', 'Québécois speakers'], ['fr-FR', 'France', 'Parisian speakers']], 'accent'),
     group('New flashcards per day', [[5, '5', 'Relaxed'], [10, '10', 'Steady'], [20, '20', 'Intense']], 'perDay'),
     h('p', { class: 'small muted' }, 'Skipped lessons stay open to review, and their words come back for a quick check over the next month.'),

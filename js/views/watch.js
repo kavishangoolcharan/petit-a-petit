@@ -1,4 +1,5 @@
 import { h, icon, iconBtn, frText, highlightAt, header, compareWords, renderMarks, toast, addCustom, accentBar } from '../ui.js';
+import { readingList } from './read.js';
 import { SCENES } from '../data/scenes.js';
 import { CHANNELS } from '../data/lessons.js';
 import { speak, stopSpeaking, canListen, listen } from '../speech.js';
@@ -9,11 +10,13 @@ const LEVEL_NOTE = { A1: 'Beginner', A2: 'Elementary', B1: 'Intermediate' };
 
 export function watchList(root, params) {
   const tab = params.get('tab') || 'scenes';
-  root.append(header('Regarder', { sub: 'Watch & listen' }));
+  root.append(header('Regarder', { sub: 'Watch, listen & read' }));
   root.append(h('div', { class: 'seg', role: 'tablist' },
     h('a', { class: `seg-btn ${tab === 'scenes' ? 'on' : ''}`, href: '#/watch', role: 'tab' }, 'Scenes'),
+    h('a', { class: `seg-btn ${tab === 'read' ? 'on' : ''}`, href: '#/watch?tab=read', role: 'tab' }, 'Lire'),
     h('a', { class: `seg-btn ${tab === 'youtube' ? 'on' : ''}`, href: '#/watch?tab=youtube', role: 'tab' }, 'YouTube')));
   if (tab === 'youtube') return youtubeLab(root);
+  if (tab === 'read') return readingList(root);
 
   root.append(h('p', { class: 'lede' }, 'Short scenes voiced like a film. Tap any word in the subtitles for its meaning; the English stays hidden until you ask for it. Each scene says which lesson makes it comfortable, but you can watch any of them.'));
   let lastLevel = '';

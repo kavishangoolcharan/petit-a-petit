@@ -23,7 +23,7 @@ for (const w of VOCAB) {
   if (w.tag === 'v') {
     const v = conjugate(w.fr);
     if (!v) continue;
-    for (const t of ['pres', 'imp', 'fut', 'cond']) {
+    for (const t of ['pres', 'imp', 'fut', 'cond', 'subj']) {
       v[t].forEach((form, i) => add(form, base, `${TENSES[t]} (${v.impersonal ? 'il' : PERSONS[i]})`));
     }
     for (const suffix of ['', 'e', 's', 'es']) add(v.pp + suffix, base, 'past participle');

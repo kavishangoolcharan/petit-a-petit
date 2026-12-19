@@ -127,7 +127,7 @@ export function wordSheet(word, { gloss = {}, sentence = '', en = '', source = n
   body.append(h('div', { class: 'ws-head' },
     h('span', { class: 'fr ws-word' }, word),
     iconBtn('speaker', 'Hear the word', () => say(bare))),
-  rec ? h('p', { class: 'credit' }, `Native recording: ${rec.who}, ${rec.where}`) : null);
+  rec ? h('p', { class: 'credit' }, `Native recording: ${rec.who}, ${rec.where}`) : '');
   say(bare);
   if (res.prefix) body.append(h('p', { class: 'ws-prefix' }, h('b', { class: 'fr' }, res.prefix.form), ` = ${res.prefix.en}`));
   if (!res.entries.length) {

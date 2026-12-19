@@ -10,15 +10,17 @@
 //   { t: prompt, a: [accepted..], why } type the answer
 //   { r: english, a: "French sentence." } put the words in order
 //   { m: [[fr, en]..] }            match pairs
+import { LEVELS_ADVANCED, LESSONS_ADVANCED } from './course-advanced.js';
 
 export const LEVELS = [
   { n: 1, fr: "Premiers pas", en: "First steps", cefr: "A1" },
   { n: 2, fr: "La vie de tous les jours", en: "Everyday life", cefr: "A1–A2" },
   { n: 3, fr: "Raconter le passé", en: "Talking about the past", cefr: "A2" },
   { n: 4, fr: "Plans et nuances", en: "Plans and nuance", cefr: "A2–B1" },
+  ...LEVELS_ADVANCED,
 ];
 
-export const LESSONS = [
+const CORE = [
   // ---------------------------------------------------------------- Level 1
   {
     id: "bonjour", level: 1, fr: "Bonjour !", en: "Greetings and politeness",
@@ -417,6 +419,61 @@ export const LESSONS = [
     ],
   },
   {
+    id: "partitif", level: 2, fr: "Du pain, de l'eau", en: "Some: du, de la, des, and quantities",
+    guide: "Part 2 · 2.3 Articles (p. 16), 2.7 Quantities (p. 20)",
+    words: ["pain", "eau", "fromage", "lait", "beaucoup", "peu", "trop", "assez"],
+    teach: [
+      { h: "Some: du, de la, de l'", p: ["For things you don't count one by one (bread, water, patience), French uses the **partitive**: an amount of something. English often says “some”, or nothing at all."],
+        tb: { head: ["", "some"], rows: [["masculine", "du pain"], ["feminine", "de la soupe"], ["before a vowel", "de l'eau"], ["plural", "des pâtes"]], fr: [1] },
+        ex: [["Je mange du pain.", "I eat bread."], ["Tu veux de l'eau ?", "Do you want some water?"], ["Elle boit du café le matin.", "She drinks coffee in the morning."], ["On achète des fruits.", "We're buying fruit."]],
+        tip: "English can drop the article (“I eat bread”). French never can: *Je mange du pain.*" },
+      { h: "Le, un or du?", p: ["**le / la**: the thing in general, or a specific one: *J'aime le fromage.*", "**un / une**: one whole item: *un croissant*, *une pomme*.", "**du / de la**: some, an amount: *Je prends du fromage.*"],
+        ex: [["J'aime le café, alors je bois du café.", "I like coffee, so I drink coffee."], ["Je voudrais une bière.", "I'd like a beer. (one glass)"], ["Il y a du lait dans le frigo.", "There's milk in the fridge."]],
+        tip: "After *aimer, adorer, préférer, détester*, use **le / la / les**: you're talking about the thing in general." },
+      { h: "After a negative or a quantity: de", p: ["After a negative, du / de la / des become **de** (or *d'*), the same rule you saw with un / une.", "After a quantity word, also just **de**: *beaucoup de*, *un peu de*, *trop de*, *assez de*, *un kilo de*, *une bouteille de*."],
+        ex: [["Je ne mange pas de viande.", "I don't eat meat."], ["Il n'y a plus d'eau.", "There's no more water."], ["J'ai beaucoup de travail.", "I have a lot of work."], ["Un peu de sucre, s'il vous plaît.", "A little sugar, please."], ["un kilo de pommes", "a kilo of apples"]],
+        tip: "With *être*, nothing changes in the negative: *Ce n'est pas du sucre, c'est du sel.*" },
+    ],
+    quiz: [
+      { c: "Je mange ___ pain.", o: ["du", "de la", "le"], why: "Some bread, an amount: du." },
+      { c: "Tu veux ___ eau ?", o: ["de l'", "du", "de la"], why: "Before a vowel, du and de la become de l'." },
+      { c: "J'adore ___ chocolat.", o: ["le", "du", "de"], why: "After adorer, you mean chocolate in general: le." },
+      { c: "Je ne bois pas ___ café.", o: ["de", "du", "le"], why: "After a negative, du becomes de." },
+      { c: "J'ai beaucoup ___ amis.", o: ["d'", "des", "les"], why: "After beaucoup, just de (d' before a vowel)." },
+      { t: "“some soup” → ___ soupe", a: ["de la"] },
+      { r: "There's milk in the fridge.", a: "Il y a du lait dans le frigo." },
+      { l: "un peu de sucre", o: ["un peu de sucre", "un pot de sucre", "un peu du sucre"] },
+      { m: [["du pain", "some bread"], ["de l'eau", "some water"], ["beaucoup de", "a lot of"], ["un peu de", "a little"]] },
+    ],
+  },
+  {
+    id: "imperatif", level: 2, fr: "L'impératif", en: "Commands, directions and “let's”",
+    guide: "Sentence basics · The imperative (p. 25)",
+    words: ["tourner", "continuer", "droite", "gauche", "tout droit", "s'inquiéter"],
+    teach: [
+      { h: "Giving instructions", p: ["The imperative is the present tense **without the subject**. It has three forms: *tu*, *nous* (“let's…”) and *vous*."],
+        tb: { head: ["", "parler", "finir", "attendre"], rows: [["(tu)", "parle", "finis", "attends"], ["(nous)", "parlons", "finissons", "attendons"], ["(vous)", "parlez", "finissez", "attendez"]], fr: [1, 2, 3] },
+        tip: "-er verbs drop the -s in the tu form: *tu parles* → *Parle !* Same with aller: *tu vas* → *Va !*" },
+      { h: "Four irregular ones", tb: { head: ["être", "avoir", "savoir", "vouloir"], rows: [["sois", "aie", "sache", "veuille"], ["soyons", "ayons", "sachons", "voulons"], ["soyez", "ayez", "sachez", "veuillez"]], fr: [0, 1, 2, 3] },
+        ex: [["Sois sage !", "Be good!"], ["N'aie pas peur.", "Don't be afraid."], ["Sachez que…", "Please be aware that…"], ["Veuillez patienter.", "Please hold. (recorded messages)"]] },
+      { h: "Directions and negatives", p: ["In the negative, *ne… pas* goes around the verb: *Ne parle pas !*"],
+        ex: [["Tournez à droite.", "Turn right."], ["Continuez tout droit.", "Go straight ahead."], ["Prenez la deuxième rue à gauche.", "Take the second street on the left."], ["Ne touche pas !", "Don't touch!"], ["Allons-y !", "Let's go!"]] },
+      { h: "With pronouns", p: ["In a positive command, pronouns go **after** the verb with a hyphen, and *me* becomes *moi*: *Donne-moi ça.*", "In a negative command they go back in front: *Ne me donne pas ça.*"],
+        ex: [["Écoute-moi !", "Listen to me!"], ["Dis-lui bonjour.", "Say hello to him / her."], ["Assieds-toi.", "Sit down. (to a friend)"], ["Ne t'inquiète pas.", "Don't worry."]],
+        tip: "*Excusez-moi* and *Asseyez-vous* are imperatives you already hear every day." },
+    ],
+    quiz: [
+      { c: "Tell a friend: “Listen!”", o: ["Écoute !", "Écoutes !", "Tu écoutes !"], why: "-er verbs drop the -s in the tu command." },
+      { c: "“Let's go!”", o: ["Allons-y !", "Nous allons !", "Va-y !"] },
+      { c: "To a stranger: “Turn left.”", o: ["Tournez à gauche.", "Tourne à gauche.", "Vous tournez gauche."], why: "Use the vous form with people you don't know." },
+      { c: "“Don't be afraid.” (to a friend)", o: ["N'aie pas peur.", "N'as pas peur.", "Ne sois pas peur."], why: "avoir peur → imperative aie." },
+      { c: "“Give me that.”", o: ["Donne-moi ça.", "Me donne ça.", "Donne-me ça."], why: "In a positive command, me becomes moi after the verb." },
+      { t: "finir, vous form: ___ !", a: ["finissez"] },
+      { r: "Go straight ahead.", a: "Continuez tout droit." },
+      { c: "“Don't worry.” (to a friend)", o: ["Ne t'inquiète pas.", "Ne inquiète-toi pas.", "Ne t'inquiètes pas."], why: "Negative command: pronoun back in front, and no -s on the -er verb." },
+    ],
+  },
+  {
     id: "temps", level: 2, fr: "Les jours et l'heure", en: "Days, time and time words",
     guide: "Part 2 · 2.7 Numbers, dates, time (p. 20)",
     words: ["lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche", "aujourd'hui", "hier", "maintenant", "heure", "midi", "semaine"],
@@ -692,6 +749,8 @@ export const LESSONS = [
   },
 ];
 
+export const LESSONS = [...CORE, ...LESSONS_ADVANCED];
+
 // Practice drills open once the lesson that teaches their basics is done.
 export const DRILL_UNLOCK = {
   repete: "sons1",
@@ -700,10 +759,11 @@ export const DRILL_UNLOCK = {
   pluie: "articles",
   conj: "er",
   dictee: "er",
+  tcf: "opinion",
 };
 
 // The conjugation drill only offers tenses you've been taught.
-export const TENSE_UNLOCK = { pres: "er", pc: "pc-avoir", imp: "imparfait", fut: "futur", cond: "conditionnel" };
+export const TENSE_UNLOCK = { pres: "er", pc: "pc-avoir", imp: "imparfait", fut: "futur", cond: "conditionnel", pqp: "pqp", subj: "subjonctif" };
 
 // Scenes are open to everyone; this says when each one will feel comfortable.
 export const SCENE_AFTER = {
