@@ -6,7 +6,7 @@ Language courses and practice with no ads, no purchases and no account. It insta
 
 French (57 lessons, A1 to C1) and 14 beginner courses of 12 lessons each: Spanish, Portuguese (Brazil), Italian, German, Dutch, Norwegian, Swedish, Danish, Russian, Mandarin Chinese, Japanese, Korean, Arabic (Modern Standard) and Hindi. Each language keeps its own lessons, flashcards, streak and settings; switch with the button at the top of the home screen. Languages with their own script show how to read every word in Latin letters, teach the script early, and accept typed answers in either form.
 
-Each of the 14 courses has about 150 words, 120 questions, two voiced scenes and the drills that make sense for that language. They live in `js/packs/`, one compact file per language; `js/packs/build.js` explains the format and turns a pack into lessons, flashcards and questions. To add a language, add a pack, list it in `js/lang.js`, and add both files to `sw.js`.
+Each of the 14 courses has about 150 words (64% with a recording by a native speaker, from 9% in Danish to 98% in Russian), 120 questions, two voiced scenes and the drills that make sense for that language. They live in `js/packs/`, one compact file per language; `js/packs/build.js` explains the format and turns a pack into lessons, flashcards and questions. To add a language, add a pack, list it in `js/lang.js`, and add both files to `sw.js`.
 
 ## What's inside
 
