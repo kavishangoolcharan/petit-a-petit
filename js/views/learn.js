@@ -1,15 +1,15 @@
 // Lessons: teach first (explanations, tables, examples with audio), then questions
 // on exactly what was taught. Mistakes come back at the end until you get them right.
-import { h, icon, header, frText, frWord, sheet, shuffle, checkAnswer, accentBar, normalize } from '../ui.js';
-import { LESSONS, LEVELS, DRILL_UNLOCK, TENSE_UNLOCK } from '../data/course.js';
-import { TENSES } from '../data/verbs.js';
+import { h, icon, header, frText, frWord, sheet, shuffle, checkAnswer, accentBar, normalize, rom, typeAttrs, praise } from '../ui.js';
+import { LESSONS, LEVELS, DRILL_UNLOCK, TENSE_UNLOCK, TENSES } from '../pack.js';
+import { isFr, NAME, T, HTML_LANG, LANG } from '../lang.js';
 import { say, stopSpeaking, slowRate, recordingFor } from '../speech.js';
 import { isDone, isOpen, openEarly, completeLesson, lessonNumber, doneCount, lessonWords, lessonById } from '../progress.js';
 import { DRILLS } from './practice.js';
 
 // ---- the list ------------------------------------------------------------------
 export function learnList(root) {
-  root.append(header('Leçons', { sub: 'Learn it, then try it' }));
+  root.append(header(T('Leçons', 'Lessons'), { sub: 'Learn it, then try it' }));
   const done = doneCount();
   root.append(h('div', { class: 'course-progress' },
     h('div', { class: 'cp-txt' }, h('b', { class: 'mono' }, `${done} / ${LESSONS.length}`), ' lessons done'),
@@ -18,7 +18,7 @@ export function learnList(root) {
   const next = LESSONS.find((l) => !isDone(l.id));
   for (const lv of LEVELS) {
     const lessons = LESSONS.filter((l) => l.level === lv.n);
-    root.append(h('h3', { class: 'level-head' }, h('span', { class: 'lvl-chip' }, lv.cefr), `Niveau ${lv.n} · ${lv.fr}`, h('span', { class: 'lvl-en' }, lv.en)));
+    root.append(h('h3', { class: 'level-head' }, h('span', { class: 'lvl-chip' }, lv.cefr), `${T('Niveau', 'Level')} ${lv.n} · ${lv.fr}`, h('span', { class: 'lvl-en' }, lv.en)));
     const list = h('div', { class: 'lesson-list' });
     for (const L of lessons) {
       const n = lessonNumber(L.id);
@@ -31,7 +31,7 @@ export function learnList(root) {
         onclick: open ? null : () => lockedSheet(L),
       },
       h('span', { class: 'ln-num mono', html: done ? icon.check : String(n) }),
-      h('span', { class: 'ln-body' }, h('span', { class: 'ln-fr fr' }, L.fr), h('span', { class: 'ln-en' }, L.en)),
+      h('span', { class: 'ln-body' }, h('span', { class: 'ln-fr fr', lang: HTML_LANG }, L.fr), h('span', { class: 'ln-en' }, L.en)),
       current ? h('span', { class: 'ln-go' }, 'Start') : !open ? h('span', { class: 'ln-lock', 'aria-label': 'Locked', html: lockIcon }) : done ? h('span', { class: 'ln-review' }, 'Review') : null);
       if (current) currentEl = row;
       list.append(row);
@@ -60,7 +60,7 @@ const esc = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, 
 function rich(s) {
   return esc(s)
     .replace(/\*\*(.+?)\*\*/g, '<b>$1</b>')
-    .replace(/\*(.+?)\*/g, (_, fr) => `<button type="button" class="say-inline fr" data-say="${fr.replace(/"/g, '&quot;')}">${fr}</button>`);
+    .replace(/\*(.+?)\*/g, (_, fr) => `<button type="button" class="say-inline fr" lang="${HTML_LANG}" data-say="${fr.replace(/"/g, '&quot;')}">${fr}</button>${rom(fr)?.outerHTML.replace('class="rom ', 'class="rom inline ') || ''}`);
 }
 function onSayClick(e) {
   const b = e.target.closest('[data-say]');
@@ -111,7 +111,7 @@ export function lessonPlayer(root, id) {
     const p = pages[pi];
     const card = h('article', { class: 'lesson-card seyes' });
     if (pi === 0) {
-      card.append(h('p', { class: 'eyebrow' }, `Leçon ${n} · ${L.en}`));
+      card.append(h('p', { class: 'eyebrow' }, `${T('Leçon', 'Lesson')} ${n} · ${L.en}`));
       if (L.guide) card.append(h('p', { class: 'guide-ref' }, 'In your guide: ', L.guide));
     }
     if (p.h) card.append(h('h2', { class: 'lc-h' }, p.h));
@@ -130,7 +130,7 @@ export function lessonPlayer(root, id) {
     setBar(pages.length);
     const words = lessonWords(L);
     stage.append(h('div', { class: 'lesson-card seyes center-card' },
-      h('p', { class: 'eyebrow' }, 'À toi !'),
+      h('p', { class: 'eyebrow' }, T('À toi !', 'Your turn')),
       h('h2', { class: 'lc-h' }, 'Now you try'),
       h('p', null, `${L.quiz.length} questions on what you just learned. Anything you miss comes back at the end, so you finish having got every one right.`),
       words.length ? h('p', { class: 'small muted' }, `When you finish, ${words.length} words from this lesson go into your flashcards.`) : null),
@@ -181,16 +181,16 @@ export function lessonPlayer(root, id) {
     const { added } = completeLesson(L.id, score);
     const unlocks = [];
     for (const [d, lid] of Object.entries(DRILL_UNLOCK)) if (lid === L.id) unlocks.push(DRILLS.find((x) => x.id === d)?.fr);
-    for (const [t, lid] of Object.entries(TENSE_UNLOCK)) if (lid === L.id) unlocks.push(`Conjugaison: ${TENSES[t]}`);
+    for (const [t, lid] of Object.entries(TENSE_UNLOCK)) if (lid === L.id) unlocks.push(`${T('Conjugaison', 'Verb forms')}: ${TENSES[t]}`);
     const nextL = LESSONS[LESSONS.indexOf(L) + 1];
     stage.append(h('div', { class: 'done seyes' },
-      h('p', { class: 'eyebrow' }, `Leçon ${n} terminée`),
-      h('h2', { class: 'fr' }, score >= 0.9 ? 'Excellent !' : score >= 0.6 ? 'Bien joué !' : 'Bravo, c\'est fini !'),
+      h('p', { class: 'eyebrow' }, isFr ? `Leçon ${n} terminée` : `Lesson ${n} complete`),
+      h('h2', { class: 'fr' }, isFr ? (score >= 0.9 ? 'Excellent !' : score >= 0.6 ? 'Bien joué !' : 'Bravo, c\'est fini !') : praise()),
       h('p', null, `${firstTry} of ${total} right on the first try.${missed.size ? ' You fixed the others on the second go.' : ''}`),
       added.length ? h('div', { class: 'added' },
         h('p', { class: 'small muted' }, `Added to your flashcards (${added.length}):`),
         h('div', { class: 'word-chips' }, added.map((w) => h('button', { class: 'word-chip', onclick: () => say(w.fr.split('/')[0]) }, frWord(w))))) : null,
-      unlocks.filter(Boolean).length ? h('p', { class: 'unlock-note' }, 'Unlocked in Pratiquer: ', unlocks.filter(Boolean).join(', ')) : null,
+      unlocks.filter(Boolean).length ? h('p', { class: 'unlock-note' }, `Unlocked in ${T('Pratiquer', 'Practice')}: `, unlocks.filter(Boolean).join(', ')) : null,
       h('div', { class: 'done-links' },
         added.length ? h('a', { class: 'btn ghost', href: '#/review' }, 'Practise these words') : null,
         nextL ? h('a', { class: 'btn primary', href: `#/learn/${nextL.id}` }, `Next: ${nextL.fr}`) : h('a', { class: 'btn primary', href: '#/learn' }, 'All lessons'))));
@@ -202,8 +202,8 @@ export function lessonPlayer(root, id) {
 
 // ---- teaching widgets ------------------------------------------------------------
 function sayChunks(text) {
-  return text.split(/(, | \/ )/).map((part) => (/^(, | \/ )$/.test(part) ? part : part.trim()
-    ? h('button', { type: 'button', class: 'say-chip fr', onclick: () => say(part) }, part) : part));
+  return String(text).split(/(, | \/ )/).map((part) => (/^(, | \/ )$/.test(part) ? part : part.trim()
+    ? h('button', { type: 'button', class: 'say-chip fr', lang: HTML_LANG, onclick: () => say(part) }, part, rom(part, 'block')) : part));
 }
 
 function table(tb) {
@@ -220,12 +220,13 @@ function examples(ex) {
       h('button', { type: 'button', class: 'ex-play', 'aria-label': `Hear: ${fr}`, html: icon.speaker, onclick: () => say(fr) }),
       h('div', { class: 'ex-txt' },
         h('div', { class: 'ex-fr fr' }, frText(fr, { en })),
-        h('div', { class: 'ex-en' }, en, rec ? h('span', { class: 'native-tag', title: `Recorded by ${rec.who}, ${rec.where}` }, ' · native recording') : null)));
+        h('div', { class: 'ex-en' }, en, rec ? h('span', { class: 'native-tag', title: `Recorded by ${[rec.who, rec.where].filter(Boolean).join(', ')}` }, ' · native recording') : null)));
   }));
 }
 
 // ---- question types --------------------------------------------------------------
-const looksFrench = (s) => /[àâçéèêëîïôûùœ]|^(je|j'|tu|il|elle|on|nous|vous|ils|elles|le|la|les|l'|un|une|des|c'|ce|ma|mon|mes|sa|son|ses|ta|ton|tes|leur|que|qu'|si|au|à|y|en|du|de|d'|ne|n')\b/i.test(s) || !!recordingFor(s);
+const looksFrench = (s, q) => q?.tl ?? (isFr && looksFr(s));
+const looksFr = (s) => /[àâçéèêëîïôûùœ]|^(je|j'|tu|il|elle|on|nous|vous|ils|elles|le|la|les|l'|un|une|des|c'|ce|ma|mon|mes|sa|son|ses|ta|ton|tes|leur|que|qu'|si|au|à|y|en|du|de|d'|ne|n')\b/i.test(s) || !!recordingFor(s);
 
 function promptEl(text) {
   return h('h2', { class: 'q-prompt', html: rich(text) });
@@ -233,19 +234,20 @@ function promptEl(text) {
 
 function choiceQ(box, q, finish) {
   box.append(h('p', { class: 'q-kind' }, 'Choose the answer'), promptEl(q.c));
+  const tl = looksFrench(q.o[0], q);
   const right = q.o[0];
   const opts = h('div', { class: 'opts' });
   for (const o of shuffle(q.o)) {
     opts.append(h('button', {
-      class: `opt ${looksFrench(o) ? 'fr' : ''}`,
+      class: `opt ${looksFrench(o, q) ? 'fr' : ''}`, 'data-v': o, lang: looksFrench(o, q) ? HTML_LANG : null,
       onclick: (e) => {
-        opts.querySelectorAll('button').forEach((b) => { b.disabled = true; if (b.textContent === right) b.classList.add('right'); });
+        opts.querySelectorAll('button').forEach((b) => { b.disabled = true; if (b.dataset.v === right) b.classList.add('right'); });
         const ok = o === right;
         if (!ok) e.currentTarget.classList.add('wrong');
-        if (looksFrench(right)) say(right);
-        finish(ok, right, { french: looksFrench(right) });
+        if (tl) say(right); else if (q.hear) say(q.hear);
+        finish(ok, right, { french: tl });
       },
-    }, o));
+    }, o, looksFrench(o, q) ? rom(o) : null));
   }
   box.append(opts);
 }
@@ -260,14 +262,14 @@ function listenQ(box, q, finish) {
   const opts = h('div', { class: 'opts' });
   for (const o of shuffle(q.o)) {
     opts.append(h('button', {
-      class: `opt ${/^\d/.test(o) ? 'mono' : 'fr'}`,
+      class: `opt ${/^\d/.test(o) ? 'mono' : 'fr'}`, 'data-v': o, lang: HTML_LANG,
       onclick: (e) => {
-        opts.querySelectorAll('button').forEach((b) => { b.disabled = true; if (b.textContent === right) b.classList.add('right'); });
+        opts.querySelectorAll('button').forEach((b) => { b.disabled = true; if (b.dataset.v === right) b.classList.add('right'); });
         const ok = o === right;
         if (!ok) e.currentTarget.classList.add('wrong');
         finish(ok, /^\d/.test(right) ? `${right} (${q.l})` : right, { french: true, sayText: q.l });
       },
-    }, o));
+    }, o, rom(o)));
   }
   box.append(opts);
   setTimeout(() => play(false), 250);
@@ -275,7 +277,7 @@ function listenQ(box, q, finish) {
 
 function typeQ(box, q, finish) {
   box.append(h('p', { class: 'q-kind' }, 'Type the answer'), promptEl(q.t));
-  const input = h('input', { class: 'type-in fr', autocomplete: 'off', autocapitalize: 'off', spellcheck: 'false', lang: 'fr', placeholder: 'Type here…' });
+  const input = h('input', { class: 'type-in fr', ...typeAttrs, placeholder: LANG.rom ? 'Type it in either script…' : 'Type here…' });
   const btn = h('button', { class: 'btn primary block' }, 'Check');
   const check = () => {
     if (!input.value.trim()) { input.focus(); return; }
@@ -294,7 +296,7 @@ function typeQ(box, q, finish) {
 function orderQ(box, q, finish) {
   box.append(h('p', { class: 'q-kind' }, 'Put the words in order'), h('h2', { class: 'q-prompt' }, q.r));
   const m = q.a.match(/^(.*?)\s*([.!?]?)$/);
-  const words = m[1].split(' ');
+  const words = q.tiles || m[1].split(' ');
   const end = m[2];
   const line = h('div', { class: 'tile-line fr' });
   const bank = h('div', { class: 'tile-bank fr' });
@@ -302,7 +304,7 @@ function orderQ(box, q, finish) {
   const placed = [];
   const refresh = () => { btn.disabled = placed.length !== words.length; };
   shuffle(words.map((w, i) => ({ w, i }))).forEach((t) => {
-    const tile = h('button', { type: 'button', class: 'tile' }, t.w);
+    const tile = h('button', { type: 'button', class: 'tile', lang: HTML_LANG }, t.w, q.roms?.[t.i] && rom(t.w) ? h('span', { class: 'rom block' }, q.roms[t.i]) : rom(t.w, 'block'));
     tile.onclick = () => {
       if (btn.dataset.done) return;
       if (tile.parentNode === bank) { line.append(tile); placed.push(t); }
@@ -314,8 +316,7 @@ function orderQ(box, q, finish) {
   btn.onclick = () => {
     btn.dataset.done = '1';
     btn.remove();
-    const built = placed.map((t) => t.w).join(' ');
-    const ok = normalize(built) === normalize(m[1]);
+    const ok = normalize(placed.map((t) => t.w).join(' ')) === normalize(words.join(' '));
     line.classList.add(ok ? 'right' : 'wrong');
     say(q.a);
     finish(ok, q.a, { french: true });
@@ -324,14 +325,14 @@ function orderQ(box, q, finish) {
 }
 
 function matchQ(box, q, finish) {
-  box.append(h('p', { class: 'q-kind' }, 'Match the pairs'), h('h2', { class: 'q-prompt' }, 'Tap a French word, then its meaning'));
+  box.append(h('p', { class: 'q-kind' }, 'Match the pairs'), h('h2', { class: 'q-prompt' }, `Tap a ${NAME} word, then its meaning`));
   let selected = null;
   let left = q.m.length;
   let mistakes = 0;
   const colA = h('div', { class: 'match-col' });
   const colB = h('div', { class: 'match-col' });
   const btnsA = shuffle(q.m).map(([fr, en]) => {
-    const b = h('button', { class: 'opt fr', 'data-key': fr }, fr);
+    const b = h('button', { class: 'opt fr', 'data-key': fr, lang: HTML_LANG }, fr, rom(fr));
     b.onclick = () => {
       if (b.disabled) return;
       colA.querySelectorAll('.sel').forEach((x) => x.classList.remove('sel'));
@@ -364,11 +365,11 @@ function matchQ(box, q, finish) {
 
 function feedback(box, ok, correct, why, opts, onNext) {
   const panel = h('div', { class: `feedback ${ok ? 'fb-ok' : 'fb-bad'}`, role: 'status' },
-    h('p', { class: 'fb-title' }, ok ? (opts.note ? 'Presque !' : pick(['Bien joué !', 'Parfait !', 'Exactement !', 'Oui !'])) : 'Pas tout à fait'),
+    h('p', { class: 'fb-title' }, ok ? (opts.note ? T('Presque !', 'Almost!') : praise()) : T('Pas tout à fait', 'Not quite')),
     opts.note ? h('p', { class: 'fb-note' }, opts.note) : null,
     opts.matched && opts.mistakes ? h('p', { class: 'fb-note' }, `${opts.mistakes} wrong match${opts.mistakes > 1 ? 'es' : ''} along the way. These pairs will come back.`) : null,
     !ok && opts.typed ? h('p', { class: 'fb-note' }, 'You wrote: ', h('s', { class: 'fr' }, opts.typed)) : null,
-    correct && (!ok || opts.note) ? h('p', { class: 'fb-answer' }, 'Answer: ', h('b', { class: opts.french ? 'fr' : '' }, correct),
+    correct && (!ok || opts.note) ? h('p', { class: 'fb-answer' }, 'Answer: ', h('b', { class: opts.french ? 'fr' : '' }, correct, opts.french ? rom(correct) : null),
       opts.french ? h('button', { class: 'icon-btn inline', 'aria-label': 'Hear it', html: icon.speaker, onclick: () => say(opts.sayText || correct) }) : null) : null,
     why ? h('p', { class: 'fb-why' }, why) : null,
     h('button', { class: 'btn block fb-next', onclick: onNext }, 'Continue'));
@@ -377,4 +378,3 @@ function feedback(box, ok, correct, why, opts, onNext) {
   panel.scrollIntoView({ behavior: 'smooth', block: 'end' });
 }
 
-const pick = (a) => a[Math.floor(Math.random() * a.length)];

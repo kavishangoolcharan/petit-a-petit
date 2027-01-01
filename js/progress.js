@@ -1,7 +1,6 @@
 // Course progress: which lessons are done, and what they unlock.
 import { state, save, bump } from './store.js';
-import { LESSONS, DRILL_UNLOCK, TENSE_UNLOCK, SCENE_AFTER } from './data/course.js';
-import { VOCAB } from './data/vocab.js';
+import { LESSONS, DRILL_UNLOCK, TENSE_UNLOCK, SCENE_AFTER, VOCAB, SEG } from './pack.js';
 import { createCard, cardId, seedKnown } from './srs.js';
 
 const byFr = new Map(VOCAB.map((w) => [w.fr, w]));
@@ -46,7 +45,7 @@ export function taughtWords() {
 /** Example sentences from finished lessons, good material for dictation and speaking. */
 export function taughtSentences() {
   return LESSONS.filter((l) => isDone(l.id)).flatMap((l) => l.teach.flatMap((p) => p.ex || []))
-    .filter(([fr]) => fr.split(' ').length >= 3 && /[.!?]$/.test(fr))
+    .filter(([fr]) => (SEG.get(fr) || fr.split(' ')).length >= 3 && /[.!?。？！؟।]$/.test(fr))
     .map(([fr, en]) => ({ fr, en }));
 }
 

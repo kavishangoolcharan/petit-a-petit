@@ -29,7 +29,7 @@ export function handleBackButton() {
   on('App', 'backButton', ({ canGoBack }) => {
     const hash = location.hash || '#/today';
     if (hash === '#/today' || hash === '#/') call('App', 'exitApp').catch(() => {});
-    else if (/^#\/(learn|review|watch|practice|me)$/.test(hash) || !canGoBack) location.hash = '#/today';
+    else if (/^#\/(learn|review|watch|practice|me|languages)$/.test(hash) || !canGoBack) location.hash = '#/today';
     else history.back();
   });
 }

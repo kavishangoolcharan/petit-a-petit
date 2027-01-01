@@ -3,7 +3,9 @@ import { lookup, nounForms, isNoun } from './lexicon.js';
 import { speak, say, recordingFor } from './speech.js';
 import { state, save } from './store.js';
 import { createCard, cardId } from './srs.js';
-import { VOCAB } from './data/vocab.js';
+import { vocabById, romOf, SEG, PRAISE } from './pack.js';
+import { LANG, isFr, HTML_LANG } from './lang.js';
+import { plain } from './packs/build.js';
 
 export function h(tag, props, ...children) {
   const el = document.createElement(tag);
@@ -74,22 +76,41 @@ export function sheet(content, { onClose } = {}) {
   return close;
 }
 
-/** A French word, coloured by gender, with its article when it's a noun. */
+/** How to read a word or sentence in a non-Latin script, or null (also when switched off in settings). */
+export const rom = (text, cls = '') => {
+  const r = LANG.rom && state.settings.showRom !== false ? romOf(text) : '';
+  return r ? h('span', { class: `rom ${cls}`, lang: 'und-Latn' }, r) : null;
+};
+/** Attributes for any text box where you type the language. */
+export const typeAttrs = { autocomplete: 'off', autocapitalize: 'off', autocorrect: 'off', spellcheck: 'false', lang: HTML_LANG, dir: LANG.dir ? 'auto' : null };
+export const praise = () => PRAISE[Math.floor(Math.random() * PRAISE.length)];
+
+/** A word in the language, coloured by gender, with its article when it's a noun. */
 export function frWord(w, cls = '') {
-  if (!isNoun(w.tag)) return h('span', { class: `fr ${cls}` }, w.fr.split('/').join(' / '));
+  if (!isNoun(w.tag)) return h('span', { class: `fr ${cls}`, lang: HTML_LANG }, w.fr.split('/').map((f, i) => [i ? ' / ' : '', f]), rom(w.fr.split('/')[0]));
   const forms = nounForms(w);
-  return h('span', { class: `fr ${cls}` }, forms.map((f, i) => [i ? h('span', { class: 'sep' }, ' · ') : null, h('span', { class: `g-${f.g}` }, f.text)]));
+  return h('span', { class: `fr ${cls}` }, forms.map((f, i) => [i ? h('span', { class: 'sep' }, ' · ') : null, h('span', { class: `g-${f.g}` }, f.text)]), rom(w.fr.split('/')[0]));
 }
 
 export const tagLabel = (tag) => ({
-  m: 'masculine noun', f: 'feminine noun', mf: 'noun (masc. & fem.)', mpl: 'masculine plural noun', fpl: 'feminine plural noun',
+  m: 'masculine noun', f: 'feminine noun', n: 'neuter noun', c: 'common-gender noun', noun: 'noun', mf: 'noun (masc. & fem.)', mpl: 'masculine plural noun', fpl: 'feminine plural noun',
   v: 'verb', adj: 'adjective', adv: 'adverb', prep: 'preposition', pron: 'pronoun', conj: 'conjunction', det: 'determiner', num: 'number', phr: 'expression',
 }[tag] || '');
 
 // Splits a French sentence into words (keeping apostrophes and hyphens) and the gaps between them.
 const TOKEN = /([A-Za-zÀ-ÖØ-öø-ÿŒœÆæ0-9]+(?:['’][A-Za-zÀ-ÖØ-öø-ÿŒœÆæ]+)*(?:-[A-Za-zÀ-ÖØ-öø-ÿŒœÆæ]+)*['’]?)|([^A-Za-zÀ-ÖØ-öø-ÿŒœÆæ0-9]+)/g;
+const TOKEN_ANY = /([\p{L}\p{M}\p{N}]+(?:['’-][\p{L}\p{M}]+)*)|([^\p{L}\p{M}\p{N}]+)/gu;
 export function tokenize(text) {
   const out = [];
+  if (!isFr) {
+    // Mandarin and Japanese: word breaks come from the pack, since the text has no spaces.
+    let at = 0;
+    for (const part of SEG.get(text) || [text]) {
+      for (const m of part.matchAll(TOKEN_ANY)) out.push({ text: m[0], word: !!m[1], start: at + m.index, end: at + m.index + m[0].length });
+      at += part.length;
+    }
+    return out;
+  }
   let m;
   TOKEN.lastIndex = 0;
   while ((m = TOKEN.exec(text))) out.push({ text: m[0], word: !!m[1], start: m.index, end: m.index + m[0].length });
@@ -98,7 +119,7 @@ export function tokenize(text) {
 
 /** Renders tappable French. Tapping a word opens the word sheet. */
 export function frText(text, { gloss = {}, en = '', source = null, cls = '' } = {}) {
-  const el = h('span', { class: `fr-text ${cls}` });
+  const el = h('span', { class: `fr-text ${cls}`, lang: HTML_LANG });
   for (const t of tokenize(text)) {
     if (!t.word || /^\d/.test(t.text)) { el.append(t.text); continue; }
     el.append(h('span', {
@@ -107,6 +128,8 @@ export function frText(text, { gloss = {}, en = '', source = null, cls = '' } = 
       onkeydown: (e) => { if (e.key === 'Enter') wordSheet(t.text, { gloss, sentence: text, en, source }); },
     }, t.text));
   }
+  const r = rom(text, 'block');
+  if (r) el.append(r);
   return el;
 }
 
@@ -125,16 +148,16 @@ export function wordSheet(word, { gloss = {}, sentence = '', en = '', source = n
   const bare = word.replace(/['’]$/, '');
   const rec = recordingFor(bare);
   body.append(h('div', { class: 'ws-head' },
-    h('span', { class: 'fr ws-word' }, word),
+    h('span', { class: 'fr ws-word', lang: HTML_LANG }, word, res.entries.length ? null : rom(word)),
     iconBtn('speaker', 'Hear the word', () => say(bare))),
-  rec ? h('p', { class: 'credit' }, `Native recording: ${rec.who}, ${rec.where}`) : '');
+  rec ? h('p', { class: 'credit' }, `Native recording: ${[rec.who, rec.where].filter(Boolean).join(', ')}`) : '');
   say(bare);
   if (res.prefix) body.append(h('p', { class: 'ws-prefix' }, h('b', { class: 'fr' }, res.prefix.form), ` = ${res.prefix.en}`));
   if (!res.entries.length) {
     body.append(h('p', { class: 'muted' }, /^[A-ZÀ-Ý]/.test(word) ? 'Probably a name.' : 'This word isn\'t in the dictionary yet. The sentence translation is below.'));
   }
   for (const e of res.entries.slice(0, 3)) {
-    const vocab = e.id != null ? VOCAB[e.id] : null;
+    const vocab = e.id != null ? vocabById(e.id) : null;
     body.append(h('div', { class: 'ws-entry' },
       vocab ? frWord(vocab, 'ws-lemma') : h('span', { class: 'fr ws-lemma' }, e.lemma),
       h('div', { class: 'ws-en' }, e.en),
@@ -186,7 +209,7 @@ export function addCustom({ fr, en, tag = 'phr', ctx = '', ctxEn = '', src = nul
 // ---- answer checking -------------------------------------------------------
 
 export const stripAccents = (s) => s.normalize('NFD').replace(/[̀-ͯ]/g, '');
-export const normalize = (s) => s.toLowerCase().replace(/[’‘]/g, "'").replace(/œ/g, 'oe').replace(/[«»"“”.,!?;:()…–—-]/g, ' ').replace(/\s+/g, ' ').trim();
+export const normalize = (s) => plain(s).toLowerCase().replace(/[’‘]/g, "'").replace(/œ/g, 'oe').replace(/[«»"“”.,!?;:()…–—¿¡。，、？！「」؟،؛।-]/g, ' ').replace(/\s+/g, ' ').trim();
 
 /** 'exact' | 'accent' (right except accents) | 'wrong' */
 export function checkAnswer(input, accepted) {
@@ -194,6 +217,10 @@ export function checkAnswer(input, accepted) {
   if (!a) return 'wrong';
   const list = accepted.map(normalize);
   if (list.includes(a)) return 'exact';
+  // Typing the romanization counts: most phone keyboards start out in Latin letters.
+  const compact = (x) => stripAccents(x).replace(/[^a-z0-9]/g, '');
+  if (LANG.rom && /^[\x00-\u036f\u1e00-\u1eff\u2000-\u206f]+$/.test(a) && accepted.some((x) => { const r = romOf(x); return r && compact(normalize(r)) === compact(a); })) return 'exact';
+  if (LANG.spaceless && list.some((x) => x.replace(/ /g, '') === a.replace(/ /g, ''))) return 'exact';
   if (list.map(stripAccents).includes(stripAccents(a))) return 'accent';
   const loose = (x) => stripAccents(x).replace(/'/g, '').replace(/\s+/g, ' ');
   if (list.map(loose).includes(loose(a))) return 'accent';
@@ -202,8 +229,11 @@ export function checkAnswer(input, accepted) {
 
 /** Word-level comparison for dictation and speaking. Returns words of the target marked ok/miss and a score 0-1. */
 export function compareWords(target, said) {
-  const T = normalize(target).split(' ').filter(Boolean);
-  const S = normalize(said).split(' ').filter(Boolean);
+  // Languages written without spaces are compared character by character; romanized typing against the romanization.
+  const latin = LANG.rom && /[a-z]/i.test(said) && !/[^\x00-\u036f\u1e00-\u1eff\u2000-\u206f]/.test(said);
+  const cut = (s) => (LANG.spaceless && !latin ? [...normalize(s).replace(/ /g, '')] : normalize(s).split(' ')).filter(Boolean);
+  const T = cut(latin ? stripAccents(romOf(target)) : target);
+  const S = cut(latin ? stripAccents(said) : said);
   const eq = (x, y) => (x === y ? 1 : stripAccents(x) === stripAccents(y) ? 0.5 : 0);
   // Longest common subsequence, allowing accent-only matches at half credit.
   const n = T.length;
@@ -229,7 +259,7 @@ export function compareWords(target, said) {
 }
 
 export function renderMarks(marks) {
-  return h('p', { class: 'marks fr' }, marks.map((m) => [h('span', { class: `mk mk-${m.ok}` }, m.w), ' ']));
+  return h('p', { class: 'marks fr' }, marks.map((m) => [h('span', { class: `mk mk-${m.ok}` }, m.w), LANG.spaceless ? '' : ' ']));
 }
 
 export function shuffle(arr) {
@@ -238,9 +268,10 @@ export function shuffle(arr) {
   return a;
 }
 
-export const ACCENTS = ['é', 'è', 'ê', 'à', 'â', 'ç', 'ù', 'û', 'î', 'ï', 'ô', 'ë', 'œ'];
+export const ACCENTS = [...(LANG.letters || '')];
 /** Row of accent keys that types into the given input. */
 export function accentBar(input) {
+  if (!ACCENTS.length) return h('span', { hidden: true });
   return h('div', { class: 'accent-bar', 'aria-label': 'Accented letters' }, ACCENTS.map((ch) => h('button', {
     type: 'button', class: 'acc',
     onpointerdown: (e) => e.preventDefault(),
@@ -258,6 +289,6 @@ export function accentBar(input) {
 export function header(title, { back = null, sub = null, right = null } = {}) {
   return h('header', { class: 'top' },
     back ? h('a', { class: 'icon-btn', href: back, 'aria-label': 'Back', html: icon.back }) : null,
-    h('div', { class: 'top-titles' }, h('h1', null, title), sub ? h('p', { class: 'top-sub' }, sub) : null),
+    h('div', { class: 'top-titles' }, h('h1', { class: /[^\x00-\u024f\u2000-\u206f]/.test(title) ? 'upright' : null }, title), sub ? h('p', { class: 'top-sub' }, sub) : null),
     right);
 }

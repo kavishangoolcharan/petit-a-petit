@@ -1,11 +1,12 @@
 // Tap-to-translate dictionary built from the word list and every conjugated verb form.
-import { VOCAB } from './data/vocab.js';
-import { conjugate, TENSES, PERSONS, startsWithVowel } from './data/verbs.js';
+import { VOCAB, EXTRA as PACK_EXTRA, DRILL_VERBS, conjugate, TENSES, PERSONS, startsWithVowel } from './pack.js';
+import { LANG, isFr } from './lang.js';
+import { plain } from './packs/build.js';
 
 const dict = new Map(); // form -> Map(lemma -> entry)
 
 function add(form, base, note) {
-  const key = form.toLowerCase().trim();
+  const key = plain(form).toLowerCase().trim();
   if (!key || key === '-') return;
   if (!dict.has(key)) dict.set(key, new Map());
   const m = dict.get(key);
@@ -14,7 +15,7 @@ function add(form, base, note) {
   if (note && !e.notes.includes(note)) e.notes.push(note);
 }
 
-for (const w of VOCAB) {
+if (isFr) for (const w of VOCAB) {
   const base = { lemma: w.fr, en: w.en, tag: w.tag, id: w.id };
   for (const f of w.fr.split('/')) {
     if (f.startsWith('ne… ')) { add('ne', base); add("n'", base); add(f.slice(4), base); continue; }
@@ -27,6 +28,14 @@ for (const w of VOCAB) {
       v[t].forEach((form, i) => add(form, base, `${TENSES[t]} (${v.impersonal ? 'il' : PERSONS[i]})`));
     }
     for (const suffix of ['', 'e', 's', 'es']) add(v.pp + suffix, base, 'past participle');
+  }
+}
+else {
+  for (const w of VOCAB) for (const f of w.fr.split('/')) add(f, { lemma: w.fr, en: w.en, tag: w.tag, id: w.id });
+  for (const inf of DRILL_VERBS) {
+    const w = VOCAB.find((x) => x.fr === inf);
+    const v = conjugate(inf);
+    for (const t of Object.keys(TENSES)) (v[t] || []).forEach((f, i) => add(f.replace(/^.* /, ''), w ? { lemma: w.fr, en: w.en, tag: w.tag, id: w.id } : { lemma: inf, en: '', tag: 'v' }, `${TENSES[t]} (${PERSONS[i]})`));
   }
 }
 
@@ -51,7 +60,7 @@ const EXTRA = {
   'madame': "ma'am, Mrs.",
   'monsieur': 'sir, Mr.',
 };
-for (const [k, en] of Object.entries(EXTRA)) add(k, { lemma: k, en, tag: '' });
+for (const [k, en] of Object.entries(isFr ? EXTRA : PACK_EXTRA)) add(k, { lemma: k, en, tag: '' });
 
 // Group notes like "présent (je), présent (tu)" into "présent (je, tu)".
 for (const m of dict.values()) {
@@ -73,10 +82,15 @@ const ELISION = {
   "jusqu'": 'until (jusque)', "lorsqu'": 'when (lorsque)', "puisqu'": 'since (puisque)',
 };
 
-export const normWord = (w) => w.toLowerCase().replace(/[’‘]/g, "'").replace(/^[«"(\s]+|[»".,!?;:)\s…]+$/g, '');
+export const normWord = (w) => plain(w).toLowerCase().replace(/[’‘]/g, "'").replace(/^[«"(\s]+|[»".,!?;:)\s…]+$/g, '');
 
 function variants(w) {
   const out = [];
+  if (!isFr) {
+    // Plurals and case endings: try the word with one to three letters fewer, longest match first.
+    if (!LANG.spaceless && [...w].length > 3) for (let k = 1; k <= 3; k++) { const st = w.slice(0, -k); if (st.length < 3) break; out.push(st); for (const e of 'aoeyаяь') out.push(st + e); }
+    return out.filter((x) => dict.has(x)).slice(0, 1);
+  }
   const push = (x) => { if (x && x !== w && !out.includes(x)) out.push(x); };
   if (w.endsWith('eaux')) push(w.slice(0, -1));
   if (w.endsWith('aux')) push(w.slice(0, -3) + 'al');
@@ -122,9 +136,23 @@ export function hasWord(raw, gloss = {}) {
 
 // ---- display helpers -----------------------------------------------------
 
+/** The article that goes with a noun in the other languages, with its trailing space ("la ", "l'"). */
+export function article(w) {
+  const a = LANG.gender?.[w.tag]?.[0];
+  if (!a || LANG.noArticle) return '';
+  const f = w.fr.split('/')[0].toLowerCase();
+  if (LANG.code === 'it') {
+    if (w.tag === 'f') return /^[aeiou]/.test(f) ? "un'" : 'una ';
+    return /^(z|s[^aeiou]|gn|ps|y)/.test(f) ? 'uno ' : 'un ';
+  }
+  if (LANG.code === 'es' && ['agua', 'hambre'].includes(f)) return 'el ';
+  return `${a} `;
+}
+
 export function nounForms(w) {
   // Returns [{text, g}] with articles, e.g. [{text:'la maison', g:'f'}]
   const forms = w.fr.split('/');
+  if (!isFr) return [{ text: `${article(w)}${forms.join(' / ')}`, g: w.tag }];
   const art = (f, g, indef) => {
     if (indef || startsWithVowel(f)) return (g === 'm' ? 'un ' : 'une ') + f;
     return (g === 'm' ? 'le ' : 'la ') + f;
@@ -141,7 +169,7 @@ export function nounForms(w) {
   }
 }
 
-export const isNoun = (tag) => ['m', 'f', 'mf', 'mpl', 'fpl'].includes(tag);
+export const isNoun = (tag) => (isFr ? ['m', 'f', 'mf', 'mpl', 'fpl'] : Object.keys(LANG.gender || {})).includes(tag);
 
 /** Every way of writing the French that we accept as a typed answer. */
 export function acceptedAnswers(w) {
@@ -149,6 +177,13 @@ export function acceptedAnswers(w) {
   const forms = w.fr.split('/');
   forms.forEach((f) => out.add(f));
   out.add(w.fr);
+  if (!isFr) {
+    if (isNoun(w.tag)) {
+      const all = { it: ['il ', 'lo ', 'la ', "l'", 'un ', 'uno ', 'una ', "un'"], es: ['el ', 'la ', 'un ', 'una '], pt: ['o ', 'a ', 'um ', 'uma '] }[LANG.code] || [article(w)];
+      forms.forEach((f) => all.forEach((a) => out.add(a + f)));
+    }
+    return [...out];
+  }
   if (isNoun(w.tag)) {
     for (const nf of nounForms(w)) {
       out.add(nf.text);

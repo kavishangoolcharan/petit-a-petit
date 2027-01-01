@@ -78,6 +78,12 @@ check('Native recordings can be downloaded', r.value === 200 || r.value === 429,
 r = await evaluate('const x = await Capacitor.nativePromise("Filesystem", "writeFile", { path: "smoke.json", data: "{}", directory: "CACHE", encoding: "utf8" }); return x.uri;');
 check('A backup file can be written', r.value, r.value || r.error);
 
+r = await evaluate('const rows = [...document.querySelectorAll(".lang-row")]; const n = rows.length; rows[0].click(); await new Promise((res) => setTimeout(res, 800)); return { n, start: !!document.querySelector(".big-btn") };');
+check('The language list opens the French start screen', r.value?.n === 15 && r.value?.start, JSON.stringify(r.value || r.error));
+
+r = await evaluate('const { LANGS } = await import("./js/lang.js"); const { voices } = await Capacitor.nativePromise("TextToSpeech", "getSupportedVoices"); return LANGS.filter((l) => { const re = l.voice || new RegExp("^" + l.code + "([-_]|$)", "i"); return !voices.some((v) => re.test(v.lang) && !l.notVoice?.test(v.lang)); }).map((l) => l.name);', 30000);
+check('This phone has a voice for every language', r.value?.length === 0, r.error || (r.value.length ? `missing: ${r.value.join(', ')}` : '15 of 15'));
+
 r = await evaluate('document.querySelector(".big-btn").click(); await new Promise((res) => setTimeout(res, 1500)); return { hash: location.hash, title: document.querySelector("h1, h2")?.textContent };');
 check('Starting opens lesson 1', r.value?.hash === '#/learn/bonjour', JSON.stringify(r.value || r.error));
 await shot('2-lesson');
@@ -95,6 +101,12 @@ check("The app's voice list fills in", r.value > 0, r.error || `${r.value} Frenc
 
 // Capacitor's debug build logs every failed native call as an error (for example the voice
 // list before the speech engine is ready, which the app retries). Count real errors only.
+await evaluate('localStorage.setItem("petit-a-petit.lang", "ja"); location.hash = "#/today"; setTimeout(() => location.reload(), 50); return true;');
+await sleep(5000);
+r = await evaluate('document.querySelector(".big-btn").click(); await new Promise((res) => setTimeout(res, 1500)); return { hash: location.hash, text: document.querySelector(".lesson-card").innerText.slice(0, 200), rom: document.querySelectorAll(".lesson-card .rom").length };');
+check('Switching to Japanese opens its first lesson', r.value?.hash === '#/learn/hello' && r.value?.rom > 0, JSON.stringify(r.value || r.error).slice(0, 160));
+await shot('5-japanese');
+
 const errors = consoleLines.filter((l, i) => /^(error|EXCEPTION)/.test(l) && !/^startGroupCollapsed: %cresult/.test(consoleLines[i - 1] || ''));
 check('No JavaScript errors', errors.length === 0, errors.slice(0, 5).join(' | '));
 writeFileSync(join(out, 'console.txt'), consoleLines.join('\n'));

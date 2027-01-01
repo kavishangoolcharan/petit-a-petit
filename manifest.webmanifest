@@ -1,14 +1,14 @@
 {
-  "name": "Petit à petit: French every day",
+  "name": "Petit à petit: a language, little by little",
   "short_name": "Petit à petit",
-  "description": "Learn French a little every day. No ads, no purchases, no account.",
+  "description": "Learn French, Spanish, German, Japanese and 11 other languages a little every day. No ads, no purchases, no account.",
   "start_url": "./#/today",
   "scope": "./",
   "display": "standalone",
   "orientation": "portrait",
   "background_color": "#F7F8FC",
   "theme_color": "#1D3AA8",
-  "lang": "fr",
+  "lang": "en",
   "categories": ["education"],
   "icons": [
     { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },

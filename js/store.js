@@ -1,5 +1,8 @@
 // Everything is stored on this device in localStorage. No account, no server.
-const KEY = 'petit-a-petit.v1';
+// Each language has its own progress; French keeps the key it always had.
+import { LANG, LANGS, storageKey, setLang } from './lang.js';
+
+const KEY = storageKey(LANG.code);
 
 function defaults() {
   return {
@@ -10,7 +13,8 @@ function defaults() {
       autoplay: true,
       production: true,
       typeAnswers: false,
-      accent: 'fr-CA',
+      accent: LANG.accents[0][0],
+      showRom: true,
       voice: '',
       rate: 0.95,
       lenientAccents: true,
@@ -52,6 +56,32 @@ export function save() {
 export function replaceState(next) {
   state = merge(defaults(), next);
   save();
+}
+
+/** Everything on this device, every language included, as one backup. */
+export function backupAll() {
+  save();
+  const langs = {};
+  for (const l of LANGS) { const raw = localStorage.getItem(storageKey(l.code)); if (raw) langs[l.code] = JSON.parse(raw); }
+  return { app: 'petit-a-petit', v: 2, lang: LANG.code, langs };
+}
+
+/** Restores a backup. Backups made before the app had other languages hold French only. */
+export function restoreAll(data) {
+  const langs = data?.langs || (data?.cards && data?.settings ? { fr: data } : null);
+  const ok = langs && Object.entries(langs).filter(([c, s]) => LANGS.some((l) => l.code === c) && s?.cards && s?.settings);
+  if (!ok?.length) throw new Error('not a backup');
+  for (const [c, s] of ok) localStorage.setItem(storageKey(c), JSON.stringify(s));
+  const go = ok.find(([c]) => c === data.lang) || ok[0];
+  setLang(go[0]);
+}
+
+/** Lessons finished in a language you aren't currently in, for the language list. */
+export function progressIn(code) {
+  try {
+    const s = code === LANG.code ? state : JSON.parse(localStorage.getItem(storageKey(code)));
+    return s?.onboarded ? { lessons: Object.values(s.lessons || {}).filter((l) => l.done).length } : null;
+  } catch { return null; }
 }
 
 export function resetAll() {

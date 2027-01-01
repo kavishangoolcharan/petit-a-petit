@@ -2,7 +2,9 @@
 // (Wiktionary / Lingua Libre, via Wikimedia Commons). Sentences use the phone's
 // own French text-to-speech voice, which works offline once a French voice is installed.
 import { state } from './store.js';
-import { AUDIO, AUDIO_BASE, SPEAKERS } from './data/audio.js';
+import { AUDIO, AUDIO_BASE, SPEAKERS } from './pack.js';
+import { LANG, isFr } from './lang.js';
+import { plain, spoken } from './packs/build.js';
 import { PLATFORM, hasPlugin, call, on } from './native.js';
 
 // Inside the installed app, the phone's own speech engine is reached through a plugin,
@@ -17,6 +19,10 @@ const listeners = new Set();
 let missingVoiceHandler = null;
 let warnedMissing = false;
 
+// Voices for the language being learned (for Mandarin, that leaves out Cantonese voices).
+const PREFIX = LANG.voice || new RegExp(`^${LANG.code}([-_]|$)`, 'i');
+const speaksIt = (v) => PREFIX.test(v.lang) && !LANG.notVoice?.test(v.lang);
+
 async function loadNativeVoices(attempt = 0) {
   // The phone's speech engine can take a few seconds to start: until it's ready the list
   // is empty or the call fails, so try again a few times.
@@ -25,7 +31,7 @@ async function loadNativeVoices(attempt = 0) {
     const { voices: all = [] } = await call('TextToSpeech', 'getSupportedVoices');
     if (!all.length) { retry(); return; }
     allVoiceCount = all.length;
-    voices = all.map((v, index) => ({ ...v, index })).filter((v) => /^fr([-_]|$)/i.test(v.lang));
+    voices = all.map((v, index) => ({ ...v, index })).filter(speaksIt);
     listeners.forEach((fn) => fn(voices));
   } catch { retry(); }
 }
@@ -34,21 +40,21 @@ function loadVoices() {
   if (!synth) return;
   const all = synth.getVoices();
   allVoiceCount = all.length;
-  voices = all.filter((v) => /^fr([-_]|$)/i.test(v.lang));
+  voices = all.filter(speaksIt);
   listeners.forEach((fn) => fn(voices));
 }
 
-/** Called once when the phone has voices but none of them is French. */
+/** Called once when the phone has voices but none for this language. */
 export const onMissingVoice = (fn) => { missingVoiceHandler = fn; };
 
 // ---- native recordings ---------------------------------------------------------
-const recKey = (text) => text.toLowerCase().replace(/[’‘]/g, "'").replace(/[«»"“”]/g, '').replace(/[.!?…,;:]+$/, '').trim();
+const recKey = (text) => plain(text).toLowerCase().replace(/[’‘]/g, "'").replace(/[«»"“”¿¡]/g, '').replace(/[.!?…,;:。？！؟।]+$/, '').trim();
 
 /** The native recording for a word or short phrase, in your chosen accent when there is one. */
 export function recordingFor(text) {
   const e = AUDIO[recKey(text)];
   if (!e) return null;
-  const order = state.settings.accent === 'fr-CA' ? ['ca', 'fr', 'xx'] : ['fr', 'ca', 'xx'];
+  const order = !isFr ? [state.settings.accent.slice(-2).toLowerCase(), 'xx', ...Object.keys(e)] : state.settings.accent === 'fr-CA' ? ['ca', 'fr', 'xx'] : ['fr', 'ca', 'xx'];
   for (const k of order) {
     if (!e[k]) continue;
     const [hash, file, p] = e[k];
@@ -196,7 +202,7 @@ function speakNative(text, opts) {
   boundaryFn = opts.onboundary || null;
   opts.onstart?.();
   const args = {
-    text,
+    text: spoken(text),
     lang: v ? v.lang : state.settings.accent,
     voice: v ? v.index : undefined,
     rate: opts.rate ?? state.settings.rate,
@@ -219,7 +225,7 @@ export function speak(text, opts = {}) {
   audioEl?.pause();
   synth.cancel();
   if (allVoiceCount && !voices.length && !warnedMissing) { warnedMissing = true; missingVoiceHandler?.(); }
-  const u = new SpeechSynthesisUtterance(text);
+  const u = new SpeechSynthesisUtterance(spoken(text));
   const v = pickVoice(opts.gender);
   if (v) { u.voice = v; u.lang = v.lang; } else u.lang = state.settings.accent;
   u.rate = opts.rate ?? state.settings.rate;
@@ -236,7 +242,7 @@ export function speak(text, opts = {}) {
     if (current === u) current = null;
     opts.onend?.();
   };
-  const watchdog = setTimeout(() => { if (current === u) finish(); }, (text.length * 110) / u.rate + 2500);
+  const watchdog = setTimeout(() => { if (current === u) finish(); }, (text.length * (LANG.ms || 110)) / u.rate + 2500);
   u.onstart = () => opts.onstart?.();
   u.onboundary = (e) => { if (e.name === 'word' || e.charIndex != null) opts.onboundary?.(e.charIndex); };
   u.onend = finish;

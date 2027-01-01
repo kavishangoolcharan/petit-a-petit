@@ -1,7 +1,7 @@
 import { h, icon, iconBtn, frText, highlightAt, header, compareWords, renderMarks, toast, addCustom, accentBar } from '../ui.js';
 import { readingList } from './read.js';
-import { SCENES } from '../data/scenes.js';
-import { CHANNELS } from '../data/lessons.js';
+import { SCENES, CHANNELS, READINGS } from '../pack.js';
+import { NAME, T, HTML_LANG } from '../lang.js';
 import { speak, stopSpeaking, canListen, listen } from '../speech.js';
 import { state, save, bump } from '../store.js';
 import { sceneAfter, isDone, lessonNumber } from '../progress.js';
@@ -10,10 +10,10 @@ const LEVEL_NOTE = { A1: 'Beginner', A2: 'Elementary', B1: 'Intermediate' };
 
 export function watchList(root, params) {
   const tab = params.get('tab') || 'scenes';
-  root.append(header('Regarder', { sub: 'Watch, listen & read' }));
+  root.append(header(T('Regarder', 'Watch'), { sub: READINGS.length ? 'Watch, listen & read' : 'Watch & listen' }));
   root.append(h('div', { class: 'seg', role: 'tablist' },
     h('a', { class: `seg-btn ${tab === 'scenes' ? 'on' : ''}`, href: '#/watch', role: 'tab' }, 'Scenes'),
-    h('a', { class: `seg-btn ${tab === 'read' ? 'on' : ''}`, href: '#/watch?tab=read', role: 'tab' }, 'Lire'),
+    READINGS.length ? h('a', { class: `seg-btn ${tab === 'read' ? 'on' : ''}`, href: '#/watch?tab=read', role: 'tab' }, 'Lire') : null,
     h('a', { class: `seg-btn ${tab === 'youtube' ? 'on' : ''}`, href: '#/watch?tab=youtube', role: 'tab' }, 'YouTube')));
   if (tab === 'youtube') return youtubeLab(root);
   if (tab === 'read') return readingList(root);
@@ -276,7 +276,7 @@ function youtubeLab(root) {
   const urlIn = h('input', { class: 'text-in', placeholder: 'Paste a YouTube link', inputmode: 'url', autocomplete: 'off' });
   const loadBtn = h('button', { class: 'btn primary', onclick: () => open(urlIn.value) }, 'Load');
   urlIn.addEventListener('keydown', (e) => { if (e.key === 'Enter') open(urlIn.value); });
-  root.append(h('p', { class: 'lede' }, 'Real French from real people. Paste any YouTube video: French captions turn on automatically, and you can slow it down, loop a sentence and save phrases you hear as cards.'),
+  root.append(h('p', { class: 'lede' }, `Real ${NAME} from real people. Paste any YouTube video: ${NAME} captions turn on automatically when the video has them, and you can slow it down, loop a sentence and save phrases you hear as cards.`),
     h('div', { class: 'url-row' }, urlIn, loadBtn));
 
   const stage = h('div', { class: 'yt-stage', hidden: true });
@@ -293,7 +293,7 @@ function youtubeLab(root) {
       h('button', { class: 'chip mono', onclick: () => seek(5) }, '+5 s'),
       speedRow, loopBtn));
 
-  const frIn = h('input', { class: 'text-in fr', placeholder: 'What you heard, in French', lang: 'fr', autocomplete: 'off' });
+  const frIn = h('input', { class: 'text-in fr', placeholder: `What you heard, in ${NAME}`, lang: HTML_LANG, dir: 'auto', autocomplete: 'off' });
   const enIn = h('input', { class: 'text-in', placeholder: 'What it means (optional)', autocomplete: 'off' });
   stage.append(h('div', { class: 'mine seyes' },
     h('h3', null, 'Save a phrase'),
@@ -332,7 +332,7 @@ function youtubeLab(root) {
       player = new YT.Player('yt-frame', {
         videoId: id,
         host: 'https://www.youtube-nocookie.com',
-        playerVars: { cc_load_policy: 1, cc_lang_pref: 'fr', hl: 'fr', playsinline: 1, rel: 0 },
+        playerVars: { cc_load_policy: 1, cc_lang_pref: HTML_LANG, hl: T('fr', 'en'), playsinline: 1, rel: 0 },
         events: { onReady: remember, onStateChange: (e) => { if (e.data === 1) remember(); } },
       });
     } catch {
@@ -371,7 +371,7 @@ function youtubeLab(root) {
 
   function saveLine() {
     const fr = frIn.value.trim();
-    if (!fr) { toast('Type the French phrase first.'); return; }
+    if (!fr) { toast(`Type the ${NAME} phrase first.`); return; }
     const t = Math.max(0, Math.floor((player?.getCurrentTime?.() || 0) - 3));
     const v = state.videos.find((x) => x.id === videoId);
     addCustom({ fr, en: enIn.value.trim() || '(add a meaning)', tag: 'phr', src: { url: `https://youtu.be/${videoId}?t=${t}`, title: v?.title || '' } });

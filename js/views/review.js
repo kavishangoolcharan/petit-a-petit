@@ -1,10 +1,11 @@
-import { h, icon, iconBtn, frWord, frText, tagLabel, checkAnswer, accentBar, toast } from '../ui.js';
+import { h, icon, iconBtn, frWord, frText, tagLabel, checkAnswer, accentBar, toast, typeAttrs, praise } from '../ui.js';
 import { nextCard, answer, previews, fmtIvl, content, counts, markKnown, resetSession } from '../srs.js';
 import { speak, say, recordingFor, slowRate, stopSpeaking } from '../speech.js';
 import { nextLesson, lessonNumber } from '../progress.js';
 import { state } from '../store.js';
-import { genderHint } from '../data/lessons.js';
-import { acceptedAnswers, isNoun } from '../lexicon.js';
+import { genderHint } from '../pack.js';
+import { NAME, T, isFr, LANG } from '../lang.js';
+import { acceptedAnswers, isNoun, article } from '../lexicon.js';
 
 const GRADES = [
   { g: 1, fr: 'Encore', en: 'Again' },
@@ -41,12 +42,12 @@ export function reviewView(root) {
     const face = h('div', { class: 'flash seyes', role: 'button', tabindex: '0', 'aria-label': 'Show answer' });
     const prod = card.dir === 'p';
     const isNew = card.state === 'new';
-    const badge = isNew ? h('span', { class: 'badge new' }, 'Nouveau · new') : card.state === 'relearning' ? h('span', { class: 'badge relearn' }, 'À revoir · relearning') : null;
+    const badge = isNew ? h('span', { class: 'badge new' }, T('Nouveau · new', 'New')) : card.state === 'relearning' ? h('span', { class: 'badge relearn' }, T('À revoir · relearning', 'Relearning')) : null;
     // A native speaker's recording when we have one for this word; otherwise the phone's voice.
     const bare = c.fr.split('/')[0];
     const rec = !c.custom ? recordingFor(bare) : null;
     const sayIt = (opts = {}) => (rec ? say(bare, opts) : speak(sayable(c), opts));
-    const credit = rec ? h('p', { class: 'credit center' }, `Native recording: ${rec.who}, ${rec.where}`) : null;
+    const credit = rec ? h('p', { class: 'credit center' }, `Native recording: ${[rec.who, rec.where].filter(Boolean).join(', ')}`) : '';
 
     if (!prod) {
       face.append(h('div', { class: 'flash-meta' }, badge, h('span', { class: 'kind' }, tagLabel(c.tag))),
@@ -54,9 +55,9 @@ export function reviewView(root) {
         h('div', { class: 'flash-audio' }, iconBtn('speaker', 'Hear it', (e) => { e.stopPropagation(); sayIt(); }), iconBtn('slow', 'Hear it slowly', (e) => { e.stopPropagation(); sayIt({ rate: slowRate() }); })),
         credit);
     } else {
-      face.append(h('div', { class: 'flash-meta' }, badge, h('span', { class: 'kind' }, 'Say it in French')),
+      face.append(h('div', { class: 'flash-meta' }, badge, h('span', { class: 'kind' }, `Say it in ${NAME}`)),
         h('div', { class: 'flash-front en-prompt' }, c.en),
-        h('div', { class: 'flash-hint' }, isNoun(c.tag) ? 'noun: include le / la / un / une' : tagLabel(c.tag)));
+        h('div', { class: 'flash-hint' }, isNoun(c.tag) ? T('noun: include le / la / un / une', LANG.noArticle ? 'noun' : `noun: include ${Object.values(LANG.gender || {}).map((g) => g[0]).join(' / ')}`) : tagLabel(c.tag)));
     }
 
     const back = h('div', { class: 'flash-back', hidden: true });
@@ -65,7 +66,7 @@ export function reviewView(root) {
 
     let input = null;
     if (prod && state.settings.typeAnswers) {
-      input = h('input', { class: 'type-in fr', placeholder: 'Type the French…', autocomplete: 'off', autocapitalize: 'off', spellcheck: 'false', lang: 'fr' });
+      input = h('input', { class: 'type-in fr', placeholder: `Type the ${NAME}…`, ...typeAttrs });
       input.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); reveal(); } });
       wrap.append(h('div', { class: 'type-wrap' }, input, accentBar(input)));
       setTimeout(() => input.focus(), 50);
@@ -102,11 +103,11 @@ export function reviewView(root) {
           h('div', { class: 'ex-fr' }, frText(c.exFr, { en: c.exEn }), ' ', iconBtn('speaker', 'Hear the example', (e) => { e.stopPropagation(); speak(c.exFr); }, 'inline')),
           h('div', { class: 'ex-en' }, c.exEn)));
       }
-      const hint = isNoun(c.tag) && (c.tag === 'm' || c.tag === 'f') ? genderHint(c.fr.split('/')[0], c.tag) : null;
+      const hint = isNoun(c.tag) && c.tag.length === 1 ? genderHint(c.fr.split('/')[0], c.tag) : null;
       if (hint) {
         back.append(h('p', { class: 'flash-tip' }, hint.follows
-          ? `Words ending in -${hint.end} are usually ${hint.g === 'f' ? 'feminine' : 'masculine'}. This one follows the rule.`
-          : `Exception: most -${hint.end} words are ${hint.g === 'f' ? 'feminine' : 'masculine'}, but this one isn't. Worth remembering.`));
+          ? `Words ending in -${hint.end} are usually ${LANG.gender[hint.g][1]}. This one follows the rule.`
+          : `Exception: most -${hint.end} words are ${LANG.gender[hint.g][1]}, but this one isn't. Worth remembering.`));
       }
       if (c.custom && c.src?.url) back.append(h('a', { class: 'src-link', href: c.src.url, target: '_blank', rel: 'noopener' }, 'Watch where you heard it'));
 
@@ -114,7 +115,7 @@ export function reviewView(root) {
       const ivls = previews(card);
       const row = h('div', { class: 'grades' }, GRADES.map(({ g, fr, en }, i) => h('button', {
         class: `grade grade-${g}`, onclick: () => grade(g),
-      }, h('span', { class: 'g-fr' }, fr), h('span', { class: 'g-en' }, en), h('span', { class: 'g-ivl mono' }, fmtIvl(ivls[i])))));
+      }, isFr ? h('span', { class: 'g-fr' }, fr) : null, h('span', { class: isFr ? 'g-en' : 'g-fr' }, en), h('span', { class: 'g-ivl mono' }, fmtIvl(ivls[i])))));
       actions.append(row);
       if (isNew) {
         actions.append(h('button', { class: 'btn ghost small know', onclick: () => { markKnown(card); toast('Marked as known. You\'ll see it again in a few weeks.'); render(); } }, 'I already know this word'));
@@ -143,14 +144,14 @@ export function reviewView(root) {
     const nextL = nextLesson();
     const noCards = !Object.keys(state.cards).length;
     wrap.append(h('div', { class: 'done seyes' },
-      h('p', { class: 'eyebrow' }, noCards ? 'Pas encore de cartes' : 'Fini pour aujourd\'hui'),
-      h('h2', { class: 'fr' }, noCards ? 'Commençons !' : 'Bravo !'),
+      h('p', { class: 'eyebrow' }, noCards ? T('Pas encore de cartes', 'No cards yet') : T('Fini pour aujourd\'hui', 'Done for today')),
+      h('h2', { class: 'fr' }, noCards ? T('Commençons !', 'Start with a lesson') : T('Bravo !', praise())),
       h('p', null, noCards
         ? 'Your flashcards come from your lessons: finish a lesson and its words appear here for review.'
         : laterLearning
           ? 'Some cards are still in their learning steps and will be back in a few minutes.'
           : 'All your reviews are done. Reviews come back tomorrow.'),
-      pendingNew && !noCards ? h('p', { class: 'muted' }, `You've had today's ${state.settings.newPerDay} new cards. The rest of your lesson words wait until tomorrow; you can raise the daily number in Moi.`) : null,
+      pendingNew && !noCards ? h('p', { class: 'muted' }, `You've had today's ${state.settings.newPerDay} new cards. The rest of your lesson words wait until tomorrow; you can raise the daily number in Settings.`) : null,
       h('div', { class: 'done-links' },
         nextL ? h('a', { class: 'btn primary', href: `#/learn/${nextL.id}` }, `Lesson ${lessonNumber(nextL.id)}: ${nextL.fr}`) : null,
         h('a', { class: 'btn ghost', href: '#/practice' }, 'Practise'))));
@@ -164,6 +165,7 @@ export function reviewView(root) {
 
 // What to say aloud for a card: the noun with its article, or the first form.
 function sayable(c) {
+  if (!isFr) return article(c) + c.fr.split('/')[0];
   if (['m', 'f', 'mpl', 'fpl'].includes(c.tag)) {
     const f = c.fr.split('/')[0];
     if (c.tag === 'mpl' || c.tag === 'fpl') return 'les ' + f;

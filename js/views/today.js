@@ -1,25 +1,24 @@
 import { h, icon, frText } from '../ui.js';
 import { counts, knownWords, coverage } from '../srs.js';
 import { state, streak, todayLog } from '../store.js';
-import { SCENES } from '../data/scenes.js';
-import { EXPRESSIONS } from '../data/lessons.js';
+import { SCENES, EXPRESSIONS, LESSONS, VOCAB, GREET, DRILL_UNLOCK } from '../pack.js';
+import { LANG, NAME, T, isFr, HTML_LANG } from '../lang.js';
 import { speak } from '../speech.js';
 import { nextLesson, lessonNumber, sceneAfter, isDone, drillLock, doneCount } from '../progress.js';
-import { LESSONS } from '../data/course.js';
 
 const SUGGEST = [
-  ['dictee', 'Dictée', 'Listen and type 8 sentences'],
-  ['gender', 'Le ou la ?', 'Guess 20 genders from their endings'],
-  ['repete', 'Répétez', 'Say sentences aloud and check them'],
-  ['conj', 'Conjugaison', 'Practise verb forms'],
-  ['pluie', 'Pluie de mots', 'Quick word game'],
+  ['dictee', T('Dictée', 'Dictation'), 'Listen and type 8 sentences'],
+  ['gender', T('Le ou la ?', 'Which gender?'), 'Guess 20 genders from their endings'],
+  ['repete', T('Répétez', 'Say it'), 'Say sentences aloud and check them'],
+  ['conj', T('Conjugaison', 'Verb forms'), 'Practise verb forms'],
+  ['pluie', T('Pluie de mots', 'Word rain'), 'Quick word game'],
   ['transparents', 'Mots transparents', 'Words you already know'],
-];
+].filter(([id]) => isFr || DRILL_UNLOCK[id]);
 
 export function todayView(root) {
   const now = new Date();
   const hour = now.getHours();
-  const date = new Intl.DateTimeFormat('fr-CA', { weekday: 'long', day: 'numeric', month: 'long' }).format(now);
+  const date = new Intl.DateTimeFormat(isFr ? 'fr-CA' : 'en-CA', { weekday: 'long', day: 'numeric', month: 'long' }).format(now);
   const n = counts();
   const log = todayLog();
   const known = knownWords();
@@ -30,7 +29,8 @@ export function todayView(root) {
   root.append(h('header', { class: 'today-head' },
     h('div', null,
       h('p', { class: 'eyebrow' }, date),
-      h('h1', { class: 'fr hello' }, hour >= 18 || hour < 4 ? 'Bonsoir !' : 'Bonjour !')),
+      h('h1', { class: 'fr hello', lang: HTML_LANG }, hour >= 18 || hour < 4 ? GREET[1] : GREET[0])),
+    h('a', { class: 'lang-btn', href: '#/languages', 'aria-label': `Learning ${NAME}. Change language` }, h('span', { class: 'lang-glyph fr', lang: HTML_LANG }, LANG.glyph), h('span', null, NAME)),
     h('a', { class: 'icon-btn', href: '#/me', 'aria-label': 'Progress and settings', html: icon.gear })));
 
   // The day's plan: a lesson first, then review, then one way to use it.
@@ -46,29 +46,31 @@ export function todayView(root) {
   const sug = openSug.length ? openSug[dayIndex % openSug.length] : null;
   const practiceDone = (log.practice || 0) > 0;
   const third = nextScene && (dayIndex % 2 === 0 || !sug)
-    ? planRow(`#/watch/${nextScene.id}`, sceneDone, 'Regarder', `${nextScene.title} · ${nextScene.level}`, nextScene.en)
-    : sug ? planRow(`#/practice/${sug[0]}`, practiceDone, 'Pratiquer', sug[1], sug[2]) : null;
+    ? planRow(`#/watch/${nextScene.id}`, sceneDone, T('Regarder', 'Watch'), `${nextScene.title} · ${nextScene.level}`, nextScene.en)
+    : sug ? planRow(`#/practice/${sug[0]}`, practiceDone, T('Pratiquer', 'Practice'), sug[1], sug[2]) : null;
 
   root.append(h('section', { class: 'plan seyes' },
-    h('h2', { class: 'plan-title' }, 'Aujourd\'hui', h('span', { class: 'plan-sub' }, 'about 15 minutes')),
+    h('h2', { class: 'plan-title' }, T('Aujourd\'hui', 'Today'), h('span', { class: 'plan-sub' }, 'about 15 minutes')),
     nextL
-      ? planRow(`#/learn/${nextL.id}`, false, 'Leçon', `${lessonNumber(nextL.id)}. ${nextL.fr}`, lessonToday ? `${nextL.en} · you've done ${log.lessons} today` : nextL.en)
-      : planRow('#/learn', true, 'Leçons', 'Course complete', 'Revisit any lesson'),
+      ? planRow(`#/learn/${nextL.id}`, false, T('Leçon', 'Lesson'), `${lessonNumber(nextL.id)}. ${nextL.fr}`, lessonToday ? `${nextL.en} · you've done ${log.lessons} today` : nextL.en)
+      : planRow('#/learn', true, T('Leçons', 'Lessons'), 'Course complete', 'Revisit any lesson'),
     Object.keys(state.cards).length
-      ? planRow('#/review', cardsDone, 'Cartes', cardsLeft
+      ? planRow('#/review', cardsDone, T('Cartes', 'Cards'), cardsLeft
         ? `${n.review + n.learn} to review · ${n.newR + n.newP} new`
         : cardsDone ? 'Done for today' : 'Nothing due. Come back tomorrow', 'Spaced review of your words')
       : null,
     third));
 
   // Progress, framed as what you can now understand.
-  const pct = Math.round(cov * 100);
+  // The coverage estimate comes from French frequency data, so other languages show course words instead.
+  const inCourse = Object.values(state.cards).filter((c) => c.kind === 'v' && c.dir === 'r' && c.state !== 'new').length;
+  const pct = isFr ? Math.round(cov * 100) : Math.round((inCourse / VOCAB.length) * 100);
   root.append(h('section', { class: 'progress-card' },
     h('div', { class: 'cov' },
-      h('div', { class: 'cov-num mono' }, `≈${pct}%`),
+      h('div', { class: 'cov-num mono' }, isFr ? `≈${pct}%` : `${pct}%`),
       h('div', { class: 'cov-txt' },
-        h('p', null, known ? `Your ${known} word${known === 1 ? '' : 's'} cover roughly ${pct}% of everyday spoken French.` :'Learn your first words and this fills up fast: the 100 most common words make up about half of everyday speech.'),
-        h('p', { class: 'small muted' }, 'Estimate based on word-frequency research.'))),
+        !isFr ? h('p', null, `You've started ${inCourse} of the ${VOCAB.length} words in this course.`) : h('p', null, known ? `Your ${known} word${known === 1 ? '' : 's'} cover roughly ${pct}% of everyday spoken French.` :'Learn your first words and this fills up fast: the 100 most common words make up about half of everyday speech.'),
+        h('p', { class: 'small muted' }, isFr ? 'Estimate based on word-frequency research.' : 'New words come from your lessons.'))),
     h('div', { class: 'cov-bar', role: 'img', 'aria-label': `${pct}% coverage` }, h('span', { style: { width: `${pct}%` } })),
     h('div', { class: 'stats' },
       stat(days, days === 1 ? 'day in a row' : 'days in a row', icon.flame),
@@ -77,9 +79,10 @@ export function todayView(root) {
 
   if (days > 1) root.append(h('p', { class: 'small muted center' }, 'Missed a day? One rest day in a row won\'t break your streak.'));
 
+  if (!EXPRESSIONS.length) return;
   const [fr, lit, meaning] = EXPRESSIONS[dayIndex % EXPRESSIONS.length];
   root.append(h('section', { class: 'expr' },
-    h('p', { class: 'eyebrow' }, 'Expression du jour'),
+    h('p', { class: 'eyebrow' }, T('Expression du jour', 'Saying of the day')),
     h('p', { class: 'expr-fr fr' }, frText(fr, { en: meaning || lit }), ' ',
       h('button', { class: 'icon-btn inline', 'aria-label': 'Hear it', html: icon.speaker, onclick: () => speak(fr) })),
     h('p', { class: 'expr-lit' }, `Literally: ${lit}`),

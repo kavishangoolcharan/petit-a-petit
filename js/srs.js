@@ -1,7 +1,7 @@
 // Spaced repetition with FSRS-5 (the open-source scheduler Anki offers as an option).
 // Each card tracks stability (days until recall drops to 90%) and difficulty (1-10).
 import { state, save, bump, todayLog, endOfDay } from './store.js';
-import { VOCAB } from './data/vocab.js';
+import { VOCAB, vocabById } from './pack.js';
 
 const W = [0.40255, 1.18385, 3.173, 15.69105, 7.1949, 0.5345, 1.4604, 0.0046, 1.54575, 0.1192,
   1.01925, 1.9395, 0.11, 0.29605, 2.2698, 0.2315, 2.9898, 0.51655, 0.6621];
@@ -107,7 +107,7 @@ export function createCard(kind, ref, dir, extra = {}) {
 
 export function content(card) {
   if (card.kind === 'v') {
-    const w = VOCAB[card.ref];
+    const w = vocabById(card.ref);
     return w ? { ...w, custom: false } : null;
   }
   const c = state.custom.find((x) => x.id === card.ref);
@@ -133,8 +133,8 @@ function pickNew(peek = false) {
     // New words normally come from lessons; this adds common words beyond them when switched on.
     if (s.extraWords) {
       let i = state.nextNew;
-      while (i < VOCAB.length && state.cards[cardId('v', i, 'r')]) i++;
-      if (i < VOCAB.length) return peek ? { peek: true } : createCard('v', i, 'r');
+      while (i < VOCAB.length && state.cards[cardId('v', VOCAB[i].id, 'r')]) i++;
+      if (i < VOCAB.length) return peek ? { peek: true } : createCard('v', VOCAB[i].id, 'r');
     }
   }
   if (s.production && (log.newP || 0) < s.newPerDay) {

@@ -2,7 +2,7 @@
 import { h, header, frText, highlightAt, icon, shuffle } from '../ui.js';
 import { state, save, bump } from '../store.js';
 import { speak, stopSpeaking } from '../speech.js';
-import { READINGS, READING_LEVELS } from '../data/readings.js';
+import { READINGS, READING_LEVELS } from '../pack.js';
 import { lessonById, lessonNumber, isDone } from '../progress.js';
 
 const afterLesson = (r) => (r.after ? lessonById(r.after) : null);

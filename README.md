@@ -1,17 +1,25 @@
 # Petit à petit
 
-A French course and practice app with no ads, no purchases and no account. It installs on a phone from the browser and works offline, and it can also be built as an Android or iPhone app (see `native/`).
+Language courses and practice with no ads, no purchases and no account. It installs on a phone from the browser and works offline, and it can also be built as an Android or iPhone app (see `native/`).
+
+## Languages
+
+French (57 lessons, A1 to C1) and 14 beginner courses of 12 lessons each: Spanish, Portuguese (Brazil), Italian, German, Dutch, Norwegian, Swedish, Danish, Russian, Mandarin Chinese, Japanese, Korean, Arabic (Modern Standard) and Hindi. Each language keeps its own lessons, flashcards, streak and settings; switch with the button at the top of the home screen. Languages with their own script show how to read every word in Latin letters, teach the script early, and accept typed answers in either form.
+
+Each of the 14 courses has about 150 words, 120 questions, two voiced scenes and the drills that make sense for that language. They live in `js/packs/`, one compact file per language; `js/packs/build.js` explains the format and turns a pack into lessons, flashcards and questions. To add a language, add a pack, list it in `js/lang.js`, and add both files to `sw.js`.
 
 ## What's inside
+
+Everything below exists for French; the other languages have all of it except the graded texts, the word patterns and tips, and the TCF drill.
 
 - **Leçons**: 57 short lessons in 7 levels, from zero to the edge of C1, following *The Complete French Guide: A1 to C1 for TCF Canada*. Each lesson teaches first (explanations, tables, examples you can hear), then asks questions on exactly what it taught. Missed questions come back at the end of the lesson. Lessons unlock in order; you can open one early if you want. Levels 5 to 7 cover B1 to C1 grammar and style, plus the TCF speaking and writing tasks.
 - **Native audio**: single words and set phrases play real recordings by native speakers (Québécois or French, to match your accent setting), from Lingua Libre and Wiktionary volunteers on Wikimedia Commons. Most of the course's words have one. Sentences use the phone's own French voice.
 - **Cartes**: spaced repetition flashcards (FSRS). Words enter your cards when you finish the lesson that teaches them.
 - **Regarder**: 11 short voiced scenes (A1 to B1) with tap-to-translate subtitles and a comprehension check, each marked with the lesson that prepares you for it. **Lire** has 20 graded texts from A1 to C1 in TCF formats (posters, emails, announcements, articles, editorials, fiction) with questions; « Listen first » hides the text for listening practice. A YouTube tab plays any video with French captions and lets you save phrases as cards.
 - **Pratiquer**: gender, conjugation (including the plus-que-parfait and subjunctive), dictation, speaking, a word game, English → French word patterns, and timed TCF Canada speaking and writing prompts with a word counter. Each drill opens after the lesson that teaches what it needs; the conjugation drill only uses the tenses and verbs you've been taught.
-- **Moi** (gear icon on the home screen): progress, settings, voice help, backup/restore and credits for the recordings.
+- **Settings** (gear icon on the home screen, *Moi* in French): progress, settings, voice help, backup/restore and credits for the recordings.
 
-All progress is stored on the device. Use **Moi › Save backup** before changing phones.
+All progress is stored on the device. Use **Settings › Save backup** before changing phones; one backup holds every language.
 
 ## Install on your phone
 

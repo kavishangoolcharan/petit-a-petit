@@ -1,27 +1,25 @@
-import { h, icon, iconBtn, header, frText, frWord, checkAnswer, accentBar, compareWords, renderMarks, shuffle, toast } from '../ui.js';
-import { VOCAB } from '../data/vocab.js';
-import { SCENES } from '../data/scenes.js';
-import { PATTERNS, TIPS, genderHint } from '../data/lessons.js';
-import { conjugate, withPronoun, acceptable, DRILL_VERBS, TENSES, TENSE_EN, PERSONS } from '../data/verbs.js';
+import { h, icon, iconBtn, header, frText, frWord, checkAnswer, accentBar, compareWords, renderMarks, shuffle, toast, typeAttrs, rom } from '../ui.js';
+import { VOCAB, SCENES, PATTERNS, TIPS, genderHint, conjugate, withPronoun, acceptable, DRILL_VERBS, TENSES, TENSE_EN, PERSONS, DRILL_UNLOCK, SEG, TCF_TASKS, TCF_PHRASES, TCF_PROMPTS } from '../pack.js';
+import { LANG, NAME, T, isFr, HTML_LANG } from '../lang.js';
+import { article, isNoun } from '../lexicon.js';
 import { speak, say, slowRate, stopSpeaking, canListen, listen, stopListening } from '../speech.js';
 import { state, save, bump } from '../store.js';
 import { micError } from './watch.js';
-import { TCF_TASKS, TCF_PHRASES, TCF_PROMPTS } from '../data/tcf.js';
 import { drillLock, lessonNumber, unlockedTenses, tenseLesson, taughtVerbs, taughtWords, taughtSentences } from '../progress.js';
 
 export const DRILLS = [
-  { id: 'gender', fr: 'Le ou la ?', en: 'Guess the gender from the ending', why: 'Noun endings predict gender most of the time. Train the instinct.' },
-  { id: 'conj', fr: 'Conjugaison', en: 'Verb forms', why: 'Type the right form of the most common verbs.' },
-  { id: 'dictee', fr: 'Dictée', en: 'Listen and type', why: 'Builds listening and spelling at the same time.' },
-  { id: 'repete', fr: 'Répétez', en: 'Say it aloud', why: 'Shadowing: hear a sentence, say it, see which words came through.' },
-  { id: 'pluie', fr: 'Pluie de mots', en: 'Word rain game', why: 'Catch falling words by tapping their meaning. Fast recall.' },
+  { id: 'gender', fr: T('Le ou la ?', 'Which gender?'), en: 'Guess the gender from the ending', why: 'Noun endings predict gender most of the time. Train the instinct.' },
+  { id: 'conj', fr: T('Conjugaison', 'Verb forms'), en: T('Verb forms', 'I, you, she, we…'), why: 'Type the right form of the most common verbs.' },
+  { id: 'dictee', fr: T('Dictée', 'Dictation'), en: 'Listen and type', why: 'Builds listening and spelling at the same time.' },
+  { id: 'repete', fr: T('Répétez', 'Say it'), en: T('Say it aloud', 'Repeat after the speaker'), why: 'Shadowing: hear a sentence, say it, see which words came through.' },
+  { id: 'pluie', fr: T('Pluie de mots', 'Word rain'), en: T('Word rain game', 'A quick game'), why: 'Catch falling words by tapping their meaning. Fast recall.' },
   { id: 'transparents', fr: 'Mots transparents', en: 'Words you already know', why: 'English → French patterns: -ty → -té, -ly → -ment, hidden S…' },
   { id: 'astuces', fr: 'Astuces', en: 'Tips & rules', why: 'Pronunciation, false friends, gender rules, Canadian French.' },
   { id: 'tcf', fr: 'TCF Canada', en: 'Timed speaking and writing tasks', why: 'Exam-style prompts with a timer, phrases worth using and a word counter.' },
-];
+].filter((d) => isFr || DRILL_UNLOCK[d.id]);
 
 export function practiceHub(root) {
-  root.append(header('Pratiquer', { sub: 'Practice' }));
+  root.append(header(T('Pratiquer', 'Practice'), { sub: T('Practice', 'Make it automatic') }));
   root.append(h('p', { class: 'lede' }, 'Lessons teach it, these drills make it automatic. Each one opens after the lesson that teaches what it needs.'));
   root.append(h('div', { class: 'drill-list' }, DRILLS.map((d) => {
     const lock = drillLock(d.id);
@@ -41,7 +39,7 @@ export function practiceDrill(root, id) {
   const lock = drillLock(id);
   if (lock) {
     root.append(h('div', { class: 'done seyes' },
-      h('p', { class: 'eyebrow' }, 'Pas encore'),
+      isFr ? h('p', { class: 'eyebrow' }, 'Pas encore') : null,
       h('h2', { class: 'fr' }, 'Not yet'),
       h('p', null, `This drill practises what lesson ${lessonNumber(lock.id)}, « ${lock.fr} », teaches. Do that lesson first and it opens.`),
       h('div', { class: 'done-links' }, h('a', { class: 'btn primary', href: `#/learn/${lock.id}` }, `Go to lesson ${lessonNumber(lock.id)}`))));
@@ -65,7 +63,7 @@ function finishPractice() { bump('practice'); }
 
 // ---- Le ou la ? -----------------------------------------------------------
 function genderDrill(body) {
-  const { learned, all } = learnedVocab((w) => w.tag === 'm' || w.tag === 'f');
+  const { learned, all } = learnedVocab((w) => (isFr ? w.tag === 'm' || w.tag === 'f' : isNoun(w.tag)));
   const pool = shuffle(learned.length >= 15 ? [...learned, ...shuffle(all).slice(0, 10)] : all).slice(0, 20);
   let i = 0;
   let right = 0;
@@ -83,8 +81,7 @@ function genderDrill(body) {
     const noun = w.fr.split('/')[0];
     const out = h('div', { class: 'g-feedback' });
     const btns = h('div', { class: 'g-btns' },
-      h('button', { class: 'g-btn g-btn-m', onclick: () => pick('m') }, 'un', h('small', null, 'masculine')),
-      h('button', { class: 'g-btn g-btn-f', onclick: () => pick('f') }, 'une', h('small', null, 'feminine')));
+      Object.entries(LANG.gender).map(([g, [art, label]]) => h('button', { class: `g-btn g-btn-${g}`, onclick: () => pick(g) }, art, h('small', null, label))));
     body.append(h('p', { class: 'mono progress-txt' }, `${i + 1} / ${pool.length}${streak > 2 ? ` · ${streak} in a row` : ''}`),
       h('div', { class: 'g-card seyes' }, h('div', { class: 'fr g-noun' }, noun), h('div', { class: 'muted' }, w.en)),
       btns, out);
@@ -93,9 +90,9 @@ function genderDrill(body) {
       const ok = g === w.tag;
       if (ok) { right++; streak++; } else streak = 0;
       const hint = genderHint(noun, w.tag);
-      speak((w.tag === 'm' ? 'un ' : 'une ') + noun);
-      out.append(h('p', { class: ok ? 'ok-txt' : 'bad-txt' }, ok ? 'Oui !' : 'Non…', ' ', frWord(w)),
-        hint ? h('p', { class: 'small' }, hint.follows ? `Rule: -${hint.end} → usually ${hint.g === 'f' ? 'feminine' : 'masculine'} (${hint.ex}).` : `Exception to the -${hint.end} rule${hint.except ? ` (others: ${hint.except})` : ''}.`) : h('p', { class: 'small muted' }, 'No reliable ending rule for this one: learn it with its article.'),
+      speak(isFr ? (w.tag === 'm' ? 'un ' : 'une ') + noun : article(w) + noun);
+      out.append(h('p', { class: ok ? 'ok-txt' : 'bad-txt' }, ok ? T('Oui !', 'Yes!') : T('Non…', 'No:'), ' ', frWord(w)),
+        hint ? h('p', { class: 'small' }, hint.follows ? `Rule: -${hint.end} → usually ${LANG.gender[hint.g][1]} (${hint.ex}).` : `Exception to the -${hint.end} rule${hint.except ? ` (others: ${hint.except})` : ''}.`) : h('p', { class: 'small muted' }, 'No reliable ending rule for this one: learn it with its article.'),
         h('button', { class: 'btn primary block', onclick: () => { i++; step(); } }, 'Next'));
     }
   };
@@ -138,20 +135,20 @@ function conjDrill(body) {
     for (let k = 0; k < 15; k++) {
       const inf = verbs[Math.floor(Math.random() * verbs.length)];
       const t = [...chosen][Math.floor(Math.random() * chosen.size)];
-      const p = Math.floor(Math.random() * 6);
+      const p = Math.floor(Math.random() * PERSONS.length);
       items.push({ inf, t, p });
     }
     let i = 0;
     let right = 0;
     const step = () => {
       body.innerHTML = '';
-      if (i >= items.length) { finishPractice(); body.append(summary(`${right} / ${items.length}`, right >= 13 ? 'Solide !' : 'Missed forms come back in your next round. Repetition does the work.', setup)); return; }
+      if (i >= items.length) { finishPractice(); body.append(summary(`${right} / ${items.length}`, right >= 13 ? T('Solide !', 'Solid!') : 'Missed forms come back in your next round. Repetition does the work.', setup)); return; }
       const { inf, t, p } = items[i];
       const v = conjugate(inf);
       const form = v[t][p];
       const full = withPronoun(v, p, form, t);
       const pron = full.slice(0, full.length - form.length).trim();
-      const input = h('input', { class: 'type-in fr', autocomplete: 'off', autocapitalize: 'off', spellcheck: 'false', lang: 'fr', placeholder: '…' });
+      const input = h('input', { class: 'type-in fr', ...typeAttrs, placeholder: '…' });
       const out = h('div', { class: 'conj-out' });
       body.append(h('p', { class: 'mono progress-txt' }, `${i + 1} / ${items.length}`),
         h('div', { class: 'conj-card seyes' },
@@ -169,7 +166,7 @@ function conjDrill(body) {
         if (res === 'accent' && state.settings.lenientAccents) right += 0.5;
         speak(full.replace('(e)', '').replace('(e)s', 's'));
         out.append(h('p', { class: res === 'exact' ? 'ok-txt' : res === 'accent' ? 'accent-txt' : 'bad-txt' },
-          res === 'exact' ? 'Correct !' : res === 'accent' ? 'Almost: watch the accents.' : 'Not quite.', ' ', h('b', { class: 'fr' }, full)),
+          res === 'exact' ? T('Correct !', 'Correct!') : res === 'accent' ? 'Almost: watch the accents.' : 'Not quite.', ' ', h('b', { class: 'fr' }, full)),
           conjTable(v, t));
         checkBtn.textContent = 'Next';
         checkBtn.focus();
@@ -191,10 +188,11 @@ function conjTable(v, t) {
 // ---- sentence pools for listening/speaking --------------------------------
 function sentencePool() {
   const { learned } = learnedVocab();
-  const fromCards = learned.filter((w) => w.exFr && w.exFr.split(' ').length >= 3).map((w) => ({ fr: w.exFr, en: w.exEn }));
+  const len = (s) => (SEG.get(s) || s.split(' ')).length;
+  const fromCards = learned.filter((w) => w.exFr && len(w.exFr) >= 3).map((w) => ({ fr: w.exFr, en: w.exEn }));
   const watched = SCENES.filter((s) => state.scenes[s.id]);
   const scenes = (watched.length ? watched : SCENES.slice(0, 3)).flatMap((s) => s.lines.map(([, fr, en]) => ({ fr, en, gloss: s.gloss })))
-    .filter((x) => x.fr.split(' ').length >= 3 && x.fr.split(' ').length <= 14);
+    .filter((x) => len(x.fr) >= 3 && len(x.fr) <= 14);
   // Sentences from your lessons first: you've been taught every word in them.
   const pool = [...taughtSentences(), ...fromCards, ...scenes];
   return shuffle(pool.length >= 10 ? pool : [...pool, ...VOCAB.slice(0, 60).filter((w) => w.exFr).map((w) => ({ fr: w.exFr, en: w.exEn }))]);
@@ -210,7 +208,7 @@ function dictation(body) {
     stopSpeaking();
     if (i >= pool.length) { finishPractice(); body.append(summary(`${Math.round((total / pool.length) * 100)}%`, 'Average accuracy. Dictation is hard: anything over 70% means your ear is working.', () => dictation(body))); return; }
     const s = pool[i];
-    const input = h('textarea', { class: 'type-in fr dict-in', rows: 3, autocomplete: 'off', autocapitalize: 'off', spellcheck: 'false', lang: 'fr', placeholder: 'Type what you hear…' });
+    const input = h('textarea', { class: 'type-in fr dict-in', rows: 3, ...typeAttrs, placeholder: LANG.rom ? 'Type what you hear, in either script…' : 'Type what you hear…' });
     const out = h('div');
     body.append(h('p', { class: 'mono progress-txt' }, `${i + 1} / ${pool.length}`),
       h('div', { class: 'listen-row' },
@@ -245,7 +243,7 @@ function shadowing(body) {
   const step = () => {
     body.innerHTML = '';
     stopSpeaking();
-    if (i >= pool.length) { finishPractice(); body.append(summary('Terminé', 'Shadowing works best a little every day. Repeat whole scenes too: use "Pause each line" in the player.', () => shadowing(body))); return; }
+    if (i >= pool.length) { finishPractice(); body.append(summary(T('Terminé', 'Done'), 'Shadowing works best a little every day. Repeat whole scenes too: use "Pause each line" in the player.', () => shadowing(body))); return; }
     const s = pool[i];
     const textEl = h('div', { class: `shadow-text seyes ${hideText ? 'blurred' : ''}` }, h('p', { class: 'fr' }, frText(s.fr, { gloss: s.gloss, en: s.en })), h('p', { class: 'muted' }, s.en));
     const out = h('div', { class: 'shadow-out' });
@@ -308,7 +306,7 @@ function wordRain(body) {
     field.innerHTML = '';
     const w = pool[Math.floor(Math.random() * pool.length)];
     const wrong = shuffle(pool.filter((x) => x.id !== w.id && x.en !== w.en)).slice(0, 3);
-    const drop = h('div', { class: 'drop fr', style: { animationDuration: `${speed}ms` } }, w.fr.split('/')[0]);
+    const drop = h('div', { class: 'drop fr', style: { animationDuration: `${speed}ms` } }, w.fr.split('/')[0], rom(w.fr.split('/')[0], 'block'));
     field.append(drop);
     current = w;
     opts.replaceChildren(...shuffle([w, ...wrong]).map((o) => h('button', { class: 'opt', onclick: (e) => choose(o, e.currentTarget) }, o.en.split(';')[0])));
@@ -524,7 +522,7 @@ function tips(body) {
 
 function summary(big, text, again) {
   return h('div', { class: 'done seyes' },
-    h('p', { class: 'eyebrow' }, 'Résultat'),
+    h('p', { class: 'eyebrow' }, T('Résultat', 'Result')),
     h('h2', { class: 'mono big-score' }, big),
     h('p', null, text),
     h('div', { class: 'done-links' },
