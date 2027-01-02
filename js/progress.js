@@ -70,10 +70,11 @@ export function completeLesson(id, score) {
   return { added, first };
 }
 
-/** Onboarding: mark the first n lessons as done, and their words as known (checked again over the next month). */
+/** Mark the first n lessons as done, and their words as known (checked again over the next month). Finished lessons keep their score. */
 export function skipLessons(n) {
   const ids = [];
   for (const L of LESSONS.slice(0, n)) {
+    if (isDone(L.id)) continue;
     state.lessons[L.id] = { done: true, at: Date.now(), score: null, skipped: true };
     ids.push(...lessonWords(L).map((w) => w.id));
   }

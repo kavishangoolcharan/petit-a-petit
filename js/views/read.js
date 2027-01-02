@@ -3,13 +3,14 @@ import { h, header, frText, highlightAt, icon, shuffle } from '../ui.js';
 import { state, save, bump } from '../store.js';
 import { speak, stopSpeaking } from '../speech.js';
 import { READINGS, READING_LEVELS } from '../pack.js';
+import { T, HTML_LANG } from '../lang.js';
 import { lessonById, lessonNumber, isDone } from '../progress.js';
 
 const afterLesson = (r) => (r.after ? lessonById(r.after) : null);
 
 /** The list of texts, shown in the « Lire » tab of Regarder. */
 export function readingList(root) {
-  root.append(h('p', { class: 'lede' }, 'Short texts in the formats of the TCF: posters, messages, announcements, articles and opinions. Tap any word for its meaning, listen to the whole text, then check your understanding.'));
+  root.append(h('p', { class: 'lede' }, `${T('Short texts in the formats of the TCF: posters, messages, announcements, articles and opinions.', 'Posters, messages, ads, articles, letters and stories, from easy to hard.')} Tap any word for its meaning, listen to the whole text, then check your understanding.`));
   const list = h('div', { class: 'scene-list' });
   let last = '';
   for (const r of READINGS) {
@@ -47,7 +48,7 @@ export function readingView(root, id) {
   const all = sentences(r);
   const spans = [];
 
-  const textBox = h('article', { class: 'read-text seyes', lang: 'fr' });
+  const textBox = h('article', { class: 'read-text seyes', lang: HTML_LANG });
   for (const para of r.paras) {
     const p = h('p', { class: 'rd-p' });
     for (const [fr, en] of para) {
@@ -80,7 +81,7 @@ export function readingView(root, id) {
 
   root.append(h('div', { class: 'rd-controls' }, playBtn, h('div', { class: 'controls-chips' }, slowChip, enChip, hideChip)),
     h('div', { class: 'rd-wrap' }, textBox, cover),
-    h('p', { class: 'small muted' }, 'Tap a word for its meaning and the sentence translation. « Listen first » hides the text, like the TCF listening test.'));
+    h('p', { class: 'small muted' }, `Tap a word for its meaning and the sentence translation. « Listen first » hides the text${T(', like the TCF listening test', ' so you can practise listening')}.`));
 
   function mark(i) {
     spans.forEach((s, j) => s.classList.toggle('cur', j === i));
@@ -117,11 +118,11 @@ export function readingView(root, id) {
     const q = r.quiz[qi];
     const opts = h('div', { class: 'opts' });
     const why = h('p', { class: 'small muted rd-why', hidden: true }, q.why || '');
-    box.append(h('p', { class: 'eyebrow mono' }, `${qi + 1} / ${r.quiz.length}`), h('h3', { class: 'fr', lang: 'fr' }, q.c), opts, why);
+    box.append(h('p', { class: 'eyebrow mono' }, `${qi + 1} / ${r.quiz.length}`), h('h3', { class: 'fr', lang: HTML_LANG }, q.c), opts, why);
     const right = q.o[0];
     for (const o of shuffle([...q.o])) {
       opts.append(h('button', {
-        class: 'opt fr', lang: 'fr',
+        class: 'opt fr', lang: HTML_LANG,
         onclick: (e) => {
           opts.querySelectorAll('button').forEach((b) => { b.disabled = true; if (b.textContent === right) b.classList.add('right'); });
           if (o === right) score++;
@@ -139,8 +140,8 @@ export function readingView(root, id) {
     save();
     if (first) bump('reading');
     const next = READINGS[READINGS.indexOf(r) + 1];
-    box.append(h('p', { class: 'eyebrow' }, 'Compréhension'),
-      h('h3', { class: 'fr' }, score === r.quiz.length ? 'Parfait !' : score >= r.quiz.length / 2 ? 'Pas mal !' : 'On relit ?'),
+    box.append(h('p', { class: 'eyebrow' }, T('Compréhension', 'Understanding')),
+      h('h3', { class: 'fr' }, score === r.quiz.length ? T('Parfait !', 'Perfect!') : score >= r.quiz.length / 2 ? T('Pas mal !', 'Not bad!') : T('On relit ?', 'Read it again?')),
       h('p', null, `${score} of ${r.quiz.length} correct.${score < r.quiz.length ? ' Turn on English, reread the sentences you missed, then try again.' : ''}`),
       h('div', { class: 'done-links' },
         h('button', { class: 'btn ghost', onclick: () => { qi = 0; score = 0; setHidden(false); step(); window.scrollTo({ top: 0, behavior: 'smooth' }); } }, 'Try again'),

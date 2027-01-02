@@ -1,5 +1,5 @@
 // Tap-to-translate dictionary built from the word list and every conjugated verb form.
-import { VOCAB, EXTRA as PACK_EXTRA, DRILL_VERBS, conjugate, TENSES, PERSONS, startsWithVowel } from './pack.js';
+import { VOCAB, EXTRA as PACK_EXTRA, inflect, eitherGender, DRILL_VERBS, conjugate, TENSES, PERSONS, startsWithVowel } from './pack.js';
 import { LANG, isFr } from './lang.js';
 import { plain } from './packs/build.js';
 
@@ -31,11 +31,11 @@ if (isFr) for (const w of VOCAB) {
   }
 }
 else {
-  for (const w of VOCAB) for (const f of w.fr.split('/')) add(f, { lemma: w.fr, en: w.en, tag: w.tag, id: w.id });
+  for (const w of VOCAB) for (const f of [...w.fr.split('/'), ...(inflect?.(w) || [])]) add(f, { lemma: w.fr, en: w.en, tag: w.tag, id: w.id });
   for (const inf of DRILL_VERBS) {
     const w = VOCAB.find((x) => x.fr === inf);
     const v = conjugate(inf);
-    for (const t of Object.keys(TENSES)) (v[t] || []).forEach((f, i) => add(f.replace(/^.* /, ''), w ? { lemma: w.fr, en: w.en, tag: w.tag, id: w.id } : { lemma: inf, en: '', tag: 'v' }, `${TENSES[t]} (${PERSONS[i]})`));
+    for (const t of Object.keys(TENSES)) (v[t] || []).forEach((f, i) => add(f.replace(/^.* /, ''), w ? { lemma: w.fr, en: w.en, tag: w.tag, id: w.id } : { lemma: inf, en: v.en || '', tag: 'v' }, `${TENSES[t]} (${PERSONS[i]})`));
   }
 }
 
@@ -88,7 +88,8 @@ function variants(w) {
   const out = [];
   if (!isFr) {
     // Plurals and case endings: try the word with one to three letters fewer, longest match first.
-    if (!LANG.spaceless && [...w].length > 3) for (let k = 1; k <= 3; k++) { const st = w.slice(0, -k); if (st.length < 3) break; out.push(st); for (const e of 'aoeyаяь') out.push(st + e); }
+    // Packs with real inflected forms don't need this guess.
+    if (!LANG.spaceless && !inflect && [...w].length > 3) for (let k = 1; k <= 3; k++) { const st = w.slice(0, -k); if (st.length < 3) break; out.push(st); for (const e of 'aoeyаяь') out.push(st + e); }
     return out.filter((x) => dict.has(x)).slice(0, 1);
   }
   const push = (x) => { if (x && x !== w && !out.includes(x)) out.push(x); };
@@ -177,9 +178,11 @@ export function acceptedAnswers(w) {
   const forms = w.fr.split('/');
   forms.forEach((f) => out.add(f));
   out.add(w.fr);
+  (w.alt || []).forEach((a) => out.add(a));
   if (!isFr) {
     if (isNoun(w.tag)) {
       const all = { it: ['il ', 'lo ', 'la ', "l'", 'un ', 'uno ', 'una ', "un'"], es: ['el ', 'la ', 'un ', 'una '], pt: ['o ', 'a ', 'um ', 'uma '] }[LANG.code] || [article(w)];
+      if (LANG.code === 'no' && (w.tag === 'f' || eitherGender.has(w.fr))) all.push('en ', 'ei ');
       forms.forEach((f) => all.forEach((a) => out.add(a + f)));
     }
     return [...out];

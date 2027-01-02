@@ -16,7 +16,7 @@ export const LANGS = [
     letters: 'äöüß', gender: { m: ['der', 'masculine'], f: ['die', 'feminine'], n: ['das', 'neuter'] }, test: 'Hallo! Wie geht es dir?' },
   { code: 'nl', name: 'Dutch', native: 'Nederlands', glyph: 'ij', hello: 'hallo', accents: [['nl-NL', 'Netherlands', 'Standard Dutch'], ['nl-BE', 'Belgium', 'Flemish voice']],
     letters: 'éëïóöü', gender: { c: ['de', 'common'], n: ['het', 'neuter'] }, test: 'Hallo! Hoe gaat het?' },
-  { code: 'no', name: 'Norwegian', native: 'Norsk', glyph: 'ø', hello: 'hei', html: 'nb', voice: /^(nb|no)([-_]|$)/i, accents: [['nb-NO', 'Norway', 'Bokmål, the main written standard']],
+  { code: 'no', name: 'Norwegian', native: 'Norsk', glyph: 'ø', hello: 'hei', level: 'A1 to C1', html: 'nb', voice: /^(nb|no)([-_]|$)/i, accents: [['nb-NO', 'Norway', 'Bokmål, the main written standard']],
     letters: 'æøåé', gender: { m: ['en', 'masculine'], f: ['ei', 'feminine'], n: ['et', 'neuter'] }, test: 'Hei! Hvordan går det?' },
   { code: 'sv', name: 'Swedish', native: 'Svenska', glyph: 'å', hello: 'hej', accents: [['sv-SE', 'Sweden', 'Standard Swedish']],
     letters: 'åäöé', gender: { c: ['en', 'common'], n: ['ett', 'neuter'] }, test: 'Hej! Hur mår du?' },

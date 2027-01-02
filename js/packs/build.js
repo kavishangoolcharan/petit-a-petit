@@ -6,9 +6,11 @@
 //   w:  one word per line: word|english|tag          tags: m f n (noun gender) · noun v adj adv num pron prep conj phr
 //   ex: one example per line: sentence = english
 //   tb: one table row per line, cells split by |     a * before a heading marks a column you can tap to hear
+//       a fourth part (word|english|tag|other || other) lists other answers to accept when typing
 //   q:  ? prompt => right || wrong || wrong ## why   options in the language
 //       e prompt => right || wrong || wrong ## why   options in English
 //       t prompt => answer || other answer ## why    type it
+// Optional: levels [{ fr, cefr, upto }] (upto = number of the level's last lesson), readings, exam (see no-read.js).
 // Listening, matching, word-order, meaning and typing questions are then added from the lesson's own words.
 
 const lines = (s) => (s || '').trim().split('\n').map((x) => x.trim()).filter(Boolean);
@@ -101,11 +103,15 @@ export function buildPack(src, L) {
   const verbs = conj ? conj.verbs : {};
   const examples = [];
 
+  const levels = src.levels || [{ fr: 'First steps', cefr: 'A1', upto: src.split || 6 }, { fr: 'Everyday life', cefr: 'A1–A2', upto: src.lessons.length }];
+  // A phrasal verb such as « gi opp » also teaches the forms of its main verb.
+  const verbIn = (w, tag) => (verbs[w] ? w : tag === 'v' && src.phrasal && verbs[w.split(' ')[0]] ? w.split(' ')[0] : null);
+
   const LESSONS = src.lessons.map((S, li) => {
     const words = lines(S.w).map((ln) => {
-      const [w, en, tag = 'phr'] = ln.split('|').map((x) => x.trim());
+      const [w, en, tag = 'phr', ...alt] = ln.split('|').map((x) => x.trim());
       const fr = w.split('/').map(parse).join('/');
-      if (!byFr.has(fr)) { const v = { id: fr, fr, en, tag, exFr: '', exEn: '' }; byFr.set(fr, v); VOCAB.push(v); }
+      if (!byFr.has(fr)) { const v = { id: fr, fr, en, tag, exFr: '', exEn: '', ...(alt.length ? { alt: alt.filter(Boolean) } : {}) }; byFr.set(fr, v); VOCAB.push(v); }
       return fr;
     });
     const teach = S.t.map((pg) => {
@@ -128,7 +134,7 @@ export function buildPack(src, L) {
       if (kind === 't') return { t: prose(prompt), a: opts(ans), ...(why ? { why: prose(why) } : {}) };
       return { c: prose(prompt), o: kind === 'e' ? ans.split('||').map((x) => x.trim()) : opts(ans), tl: kind === '?', ...(why ? { why: prose(why) } : {}) };
     });
-    return { id: S.id, level: li < (src.split || 6) ? 1 : 2, fr: parse(S.title), en: S.en, words, verbs: words.filter((w) => verbs[w]), teach, own };
+    return { id: S.id, level: levels.findIndex((l) => li < l.upto) + 1, fr: parse(S.title), en: S.en, words, verbs: [...new Set(words.map((w) => verbIn(w, byFr.get(w).tag)).filter(Boolean))], teach, own };
   });
 
   for (const sc of src.scenes || []) for (const ln of lines(sc.lines)) { const k = ln.lastIndexOf(' = '); examples.push({ li: 99, fr: parse(ln.slice(2, k)), en: ln.slice(k + 3).trim() }); }
@@ -137,7 +143,10 @@ export function buildPack(src, L) {
   const exN = examples.filter((e) => /\s/.test(e.fr) || SEG.has(e.fr)).map((e) => ({ ...e, n: norm(SEG.has(e.fr) ? SEG.get(e.fr).join(' ') : e.fr) }));
   for (const v of VOCAB) {
     const hit = exN.find((e) => v.fr.split('/').some((f) => e.n.includes(norm(SEG.has(f) ? SEG.get(f).join(' ') : f)) && plain(e.fr) !== plain(f)));
-    if (hit) { v.exFr = hit.fr; v.exEn = hit.en; }
+    // No exact match: look for the word in another form (bilen, skrev).
+    const near = !hit && src.forms ? src.forms(v.fr, v.tag, verbs).map(norm) : [];
+    const e = hit || exN.find((x) => near.some((f) => x.n.includes(f)));
+    if (e) { v.exFr = e.fr; v.exEn = e.en; }
   }
 
   // Questions every lesson gets, made from its own words and sentences.
@@ -154,7 +163,7 @@ export function buildPack(src, L) {
       quiz.push({ c: `What does *${at(s, 4).fr}* mean?`, o: three(s + 4, (w) => shortEn(w.en)), tl: false, hear: at(s, 4).fr });
       quiz.push(...Lx.own);
       quiz.push({ l: at(s, 5).fr, o: three(s + 5, (w) => w.fr) });
-      quiz.push({ t: `“${shortEn(at(s, 2).en)}” in ${L.name}:`, a: [at(s, 2).fr] });
+      quiz.push({ t: `“${shortEn(at(s, 2).en)}” in ${L.name}:`, a: [at(s, 2).fr, ...(at(s, 2).alt || [])] });
     } else quiz.push(...Lx.own);
     const sents = Lx.teach.flatMap((p) => p.ex || []).map(([fr, en]) => ({ fr, en, toks: (SEG.get(fr) || fr.split(/\s+/)) }))
       .filter((x) => x.toks.length >= 3 && x.toks.length <= 8 && /[.!?。？！؟।]$/.test(x.fr) && !/[.!?。？！؟।].*[.!?。？！؟।]$/.test(x.fr));
@@ -178,29 +187,39 @@ export function buildPack(src, L) {
 
   // ---- verbs: forms come from the pack; compound pasts are built from helper + participle
   const persons = conj ? conj.persons : [];
-  const TENSES = conj ? { pres: conj.names[0], ...(conj.names[1] ? { past: conj.names[1] } : {}) } : {};
+  const TENSES = conj ? { pres: conj.names[0], ...(conj.names[1] ? { past: conj.names[1] } : {}), ...(conj.names[2] ? { perf: conj.names[2] } : {}) } : {};
   const conjugate = (inf) => {
     const v = verbs[inf];
     if (!v) return null;
-    const [, pres, past] = v;
-    const out = { inf, pres: pres.split(' ').map((x) => x.replace(/_/g, ' ')) };
+    const [, pres, past, perf] = v;
+    const out = { inf, en: v[0], pres: pres.split(' ').map((x) => x.replace(/_/g, ' ')) };
     if (past) {
       if (conj.aux) { const [a, pp] = past.split(' '); out.past = conj.aux[a].split(' ').map((x, i) => `${x} ${conj.agree && a === 'e' ? pp.replace(/o$/, i < 3 ? 'o/a' : 'i/e') : pp}`); } else out.past = past.split(' ').map((x) => x.replace(/_/g, ' '));
     }
+    if (perf) out.perf = [perf];
     return out;
   };
 
+  const READINGS = (src.readings || []).map((r) => ({
+    ...r,
+    paras: r.text.trim().split(/\n\s*\n/).map((para) => lines(para).map((ln) => { const k = ln.lastIndexOf(' = '); return [parse(ln.slice(0, k)), ln.slice(k + 3).trim()]; })),
+    quiz: lines(r.q).map((ln) => { const [body, why] = ln.split('##').map((x) => x.trim()); const [c, ans] = body.split('=>').map((x) => x.trim()); return { c, o: opts(ans), ...(why ? { why: why.replace(/\*/g, '') } : {}) }; }),
+  }));
+
   return {
-    VOCAB, LESSONS, SCENES, ROM, SEG, romOf,
-    LEVELS: [{ n: 1, fr: 'First steps', en: '', cefr: 'A1' }, { n: 2, fr: 'Everyday life', en: '', cefr: 'A1–A2' }],
-    DRILL_UNLOCK: { repete: LESSONS[0].id, pluie: LESSONS[1].id, dictee: LESSONS[3].id, ...(src.unlock?.gender ? { gender: src.unlock.gender } : {}), ...(conj ? { conj: src.unlock.conj } : {}) },
-    TENSE_UNLOCK: conj ? { pres: src.unlock.conj, ...(conj.names[1] ? { past: src.unlock.past } : {}) } : {},
+    VOCAB, LESSONS, SCENES, READINGS, ROM, SEG, romOf,
+    LEVELS: levels.map((l, i) => ({ n: i + 1, fr: l.fr, en: '', cefr: l.cefr })),
+    EXAM: src.exam || null,
+    // Endings of nouns and adjectives, so a tapped « bilen » finds « bil ». Only for packs that spell them out.
+    inflect: src.forms ? (w) => (w.tag === 'v' ? [] : src.forms(w.fr, w.tag, verbs)) : null,
+    DRILL_UNLOCK: { repete: LESSONS[0].id, pluie: LESSONS[1].id, dictee: LESSONS[3].id, ...(src.unlock?.gender ? { gender: src.unlock.gender } : {}), ...(conj ? { conj: src.unlock.conj } : {}), ...(src.exam ? { tcf: src.exam.after } : {}) },
+    TENSE_UNLOCK: conj ? { pres: src.unlock.conj, ...(conj.names[1] ? { past: src.unlock.past } : {}), ...(conj.names[2] ? { perf: src.unlock.perf } : {}) } : {},
     SCENE_AFTER: Object.fromEntries((src.scenes || []).map((s) => [s.id, s.after])),
-    TENSES, TENSE_EN: { pres: 'present (I do)', past: 'past (I did)' }, PERSONS: persons,
+    TENSES, TENSE_EN: { pres: 'present (I do)', past: 'past (I did)', perf: 'perfect (I have done)' }, PERSONS: persons,
     DRILL_VERBS: Object.keys(verbs), VERB_EN: Object.fromEntries(Object.entries(verbs).map(([k, v]) => [k, v[0]])),
     conjugate,
-    withPronoun: (v, i, form) => `${persons[i]} ${form}`,
-    acceptable: (form) => (form.includes('/') ? [form, form.replace(/o\/a/, 'o').replace(/i\/e/, 'i'), form.replace(/o\/a/, 'a').replace(/i\/e/, 'e')] : [form]),
+    withPronoun: (v, i, form, t) => `${persons[i]} ${t === 'perf' ? `${conj.have} ` : ''}${form}`,
+    acceptable: (form) => (conj?.also?.[form] ? [form, ...conj.also[form]] : form.includes('/') ? [form, form.replace(/o\/a/, 'o').replace(/i\/e/, 'i'), form.replace(/o\/a/, 'a').replace(/i\/e/, 'e')] : [form]),
     startsWithVowel: () => false,
     genderRules: src.genderRules || [],
     EXPRESSIONS: (src.expressions || []).map((e) => { const [t, lit, mean = ''] = e.split(' = '); return [parse(t), lit, mean]; }),

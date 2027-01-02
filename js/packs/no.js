@@ -1,12 +1,36 @@
-// Norwegian (Bokmål). Format: see build.js.
+// Norwegian (Bokmål), A1 to C1. This file has levels 1 and 2; the rest is in no-mid.js, no-adv.js and no-read.js.
+// Format: see build.js.
+import { MID } from './no-mid.js';
+import { ADVANCED, MORE_SCENES, VERBS } from './no-adv.js';
+import { READINGS, EXAM } from './no-read.js';
+import { EITHER, ALSO, WORDS } from './no-words.js';
+
+const verbs = Object.fromEntries(VERBS.split('\n').map((l) => { const [inf, ...rest] = l.split('|'); return [inf, rest]; }));
+
+/** Other forms of a word, used to find it in an example sentence. */
+function forms(w, tag) {
+  const f = w.split('/')[0];
+  if (tag === 'v') {
+    const [first, ...rest] = f.split(' ');
+    const v = verbs[first];
+    return v ? v.slice(1).flatMap((x) => (rest.length ? [[x, ...rest].join(' ')] : [x])) : rest.length ? [] : [`${f}r`, `${f}t`, f.replace(/e$/, 'te')];
+  }
+  const ends = { m: ['en', 'n', 'er', 'r', 'ene', 'ne'], f: ['a', 'en', 'n', 'er', 'r', 'ene'], n: ['et', 't', 'er', 'r', 'ene', 'a'], adj: ['e', 't', 'ere'], noun: ['ne', 'ene'] }[tag] || [];
+  const out = ends.map((e) => f + e);
+  if (tag === 'f' && f.endsWith('e')) out.push(f.slice(0, -1) + 'a');
+  if (tag === 'adj' && f.endsWith('et')) out.push(f.slice(0, -1) + 'de');
+  return out;
+}
+
 export default {
+  levels: [{ fr: 'First steps', cefr: 'A1', upto: 6 }, { fr: 'Everyday life', cefr: 'A1–A2', upto: 12 }, { fr: 'Stories and plans', cefr: 'A2', upto: 20 }, { fr: 'Linking ideas', cefr: 'A2–B1', upto: 28 },
+    { fr: 'Opinions and what-ifs', cefr: 'B1', upto: 36 }, { fr: 'Nuance and society', cefr: 'B2', upto: 44 }, { fr: 'Precise and formal', cefr: 'C1', upto: 52 }],
+  forms, phrasal: true, eitherGender: EITHER, readings: READINGS, exam: EXAM,
   praise: ['Veldig bra!', 'Perfekt!', 'Akkurat!', 'Riktig!'], greet: ['God dag!', 'God kveld!'],
-  unlock: { gender: 'nouns', conj: 'verbs', past: 'past' },
-  genderRules: [['e', 'f', 'ei jente'], ['ing', 'm', 'en avisning'], ['het', 'm', 'en mulighet'], ['eri', 'n', 'et bakeri'], ['er', 'm', 'en lærer'], ['sjon', 'm', 'en stasjon']],
-  extra: { en: 'a (masculine); one', ei: 'a (feminine)', et: 'a (neuter)', og: 'and', i: 'in', på: 'on, at', til: 'to, until', fra: 'from', med: 'with', for: 'for; too', av: 'of, by', å: 'to (before a verb)', det: 'it, that', den: 'it, the', som: 'who, which, as', 'så': 'so, then', meg: 'me', deg: 'you', min: 'my', din: 'your', mitt: 'my (neuter)', klokka: 'the clock, o’clock' },
-  conj: { persons: ['jeg'], names: ['presens', 'preteritum'], verbs: {
-    snakke: ['to speak', 'snakker', 'snakket'], jobbe: ['to work', 'jobber', 'jobbet'], bo: ['to live (reside)', 'bor', 'bodde'], lære: ['to learn', 'lærer', 'lærte'], spise: ['to eat', 'spiser', 'spiste'], drikke: ['to drink', 'drikker', 'drakk'],
-    være: ['to be', 'er', 'var'], ha: ['to have', 'har', 'hadde'], gå: ['to go, to walk', 'går', 'gikk'], komme: ['to come', 'kommer', 'kom'], se: ['to see', 'ser', 'så'], ta: ['to take', 'tar', 'tok'], gjøre: ['to do', 'gjør', 'gjorde'], forstå: ['to understand', 'forstår', 'forstod'], kjøpe: ['to buy', 'kjøper', 'kjøpte'], reise: ['to travel', 'reiser', 'reiste'] } },
+  unlock: { gender: 'nouns', conj: 'verbs', past: 'past', perf: 'perfect' },
+  genderRules: [['ing', 'm', 'en løsning'], ['het', 'm', 'en mulighet'], ['eri', 'n', 'et bakeri'], ['er', 'm', 'en lærer'], ['sjon', 'm', 'en stasjon'], ['else', 'm', 'en opplevelse'], ['dom', 'm', 'en barndom'], ['skap', 'n', 'et vennskap']],
+  extra: { ...WORDS, en: 'a (masculine); one', ei: 'a (feminine)', et: 'a (neuter)', og: 'and', i: 'in', på: 'on, at', til: 'to, until', fra: 'from', med: 'with', for: 'for; too', av: 'of, by', å: 'to (before a verb)', det: 'it, that', den: 'it, the', som: 'who, which, as', 'så': 'so, then', meg: 'me', deg: 'you', min: 'my', din: 'your', mitt: 'my (neuter)', klokka: 'the clock, o’clock' },
+  conj: { persons: ['jeg'], names: ['presens', 'preteritum', 'perfektum'], have: 'har', also: ALSO, verbs },
   lessons: [
     { id: 'hello', title: 'Hei!', en: 'Greetings and politeness',
       w: `hei|hi, hello
@@ -391,6 +415,8 @@ Etterpå spiste vi pizza. = Afterwards we ate pizza.`, tip: 'For “have done”
 ? “What did you do yesterday?” => Hva gjorde du i går? || Hva gjør du i går? || Hva du gjorde i går?
 ? “We ate pizza.” => Vi spiste pizza. || Vi spiser pizza. || Vi spist pizza.
 t Past of «gå»: => gikk` },
+    ...MID,
+    ...ADVANCED,
   ],
   scenes: [
     { id: 'kafe', title: 'På kafeen', en: 'At the café', place: 'Oslo', decor: '☕ 🧇 ❄️', after: 'food', cast: { A: ['Baristaen', 'm'], B: ['Ingrid', 'f'] },
@@ -412,6 +438,7 @@ A Liker du å gå på tur? = Do you like hiking?
 B Ja, men det er litt kaldt! = Yes, but it's a bit cold!
 A Det finnes ikke dårlig vær, bare dårlige klær! = There's no bad weather, only bad clothes!`,
       quiz: [['Where does Maya live?', 'Tromsø', 'Lofoten', 'Canada'], ['According to Lars, what is the problem when it is cold?', 'Bad clothes', 'Bad weather', 'Bad food']] },
+    ...MORE_SCENES,
   ],
   expressions: ['Det finnes ikke dårlig vær, bare dårlige klær. = There is no bad weather, only bad clothes.', 'Øvelse gjør mester. = Practice makes a master. = Practice makes perfect.', 'Bedre sent enn aldri. = Better late than never.', 'Borte bra, men hjemme best. = Away is good, but home is best.'],
   channels: ['Easy Norwegian|A2–B2|Street interviews with subtitles in two languages.', 'Norwegian Teacher Karin|A1–B1|Patient lessons on words, sounds and grammar.', 'Simple Norwegian|A1–B1|Short stories and explanations in slow Norwegian.'],

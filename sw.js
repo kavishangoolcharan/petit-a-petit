@@ -1,6 +1,6 @@
 // Offline support: every app file is cached on install, so the app opens with no connection.
 // Bump VERSION whenever any file changes so phones pick up the update.
-const VERSION = 'pap-v5';
+const VERSION = 'pap-v6';
 const FILES = [
   './',
   './index.html',
@@ -27,6 +27,10 @@ const FILES = [
   './js/packs/nl.js',
   './js/packs/audio-nl.js',
   './js/packs/no.js',
+  './js/packs/no-mid.js',
+  './js/packs/no-adv.js',
+  './js/packs/no-read.js',
+  './js/packs/no-words.js',
   './js/packs/audio-no.js',
   './js/packs/sv.js',
   './js/packs/audio-sv.js',

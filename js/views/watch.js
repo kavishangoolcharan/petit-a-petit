@@ -6,14 +6,14 @@ import { speak, stopSpeaking, canListen, listen } from '../speech.js';
 import { state, save, bump } from '../store.js';
 import { sceneAfter, isDone, lessonNumber } from '../progress.js';
 
-const LEVEL_NOTE = { A1: 'Beginner', A2: 'Elementary', B1: 'Intermediate' };
+const LEVEL_NOTE = { A1: 'Beginner', A2: 'Elementary', B1: 'Intermediate', B2: 'Upper intermediate', C1: 'Advanced' };
 
 export function watchList(root, params) {
   const tab = params.get('tab') || 'scenes';
   root.append(header(T('Regarder', 'Watch'), { sub: READINGS.length ? 'Watch, listen & read' : 'Watch & listen' }));
   root.append(h('div', { class: 'seg', role: 'tablist' },
     h('a', { class: `seg-btn ${tab === 'scenes' ? 'on' : ''}`, href: '#/watch', role: 'tab' }, 'Scenes'),
-    READINGS.length ? h('a', { class: `seg-btn ${tab === 'read' ? 'on' : ''}`, href: '#/watch?tab=read', role: 'tab' }, 'Lire') : null,
+    READINGS.length ? h('a', { class: `seg-btn ${tab === 'read' ? 'on' : ''}`, href: '#/watch?tab=read', role: 'tab' }, T('Lire', 'Read')) : null,
     h('a', { class: `seg-btn ${tab === 'youtube' ? 'on' : ''}`, href: '#/watch?tab=youtube', role: 'tab' }, 'YouTube')));
   if (tab === 'youtube') return youtubeLab(root);
   if (tab === 'read') return readingList(root);

@@ -3,7 +3,7 @@ import { state, save } from './store.js';
 import { counts } from './srs.js';
 import { say, onMissingVoice } from './speech.js';
 import { skipLessons } from './progress.js';
-import { LESSONS } from './pack.js';
+import { LESSONS, LEVELS } from './pack.js';
 import { LANG, NAME, T, isFr, hasChosen, setLang, HTML_LANG } from './lang.js';
 import { languagesView, languageList, switchTo } from './views/languages.js';
 import { todayView } from './views/today.js';
@@ -92,6 +92,14 @@ function onboarding(root) {
   const lvl2 = LESSONS.filter((l) => l.level <= 2).length;
   const lvl4 = LESSONS.filter((l) => l.level <= 4).length;
   const pick = { skip: 0, accent: LANG.accents[0][0], perDay: 10 };
+  // A course that runs to C1 offers a start at most levels.
+  const longCourse = () => {
+    const names = { 1: 'I know a few words', 2: 'I know the basics', 4: 'Intermediate', 5: 'Upper intermediate', 6: 'Advanced' };
+    return [[0, 'Brand new', 'Start at lesson 1'], ...LEVELS.filter((l) => names[l.n]).map((l) => {
+      const n = LESSONS.filter((x) => x.level <= l.n).length;
+      return [n, names[l.n], `Start at lesson ${n + 1} (${LEVELS[l.n].cefr})`];
+    })];
+  };
   const group = (label, options, key, cls = '') => {
     const box = h('div', { class: 'ob-group' }, h('p', { class: 'ob-q' }, label));
     const row = h('div', { class: `ob-opts ${cls}` });
@@ -109,7 +117,7 @@ function onboarding(root) {
       isFr ? h('h1', { class: 'fr ob-title' }, 'Petit ', h('em', null, 'à'), ' petit') : h('h1', { class: 'fr ob-title', lang: HTML_LANG }, LANG.native),
       h('p', { class: 'ob-lede' }, `${NAME}, one short lesson at a time. Each lesson teaches first, then checks what you learned, then turns the new words into flashcards.`),
       h('p', { class: 'ob-promise' }, 'No ads · No purchases · No account')),
-    group('Where are you starting?', !isFr ? [
+    group('Where are you starting?', !isFr && LEVELS.length > 2 ? longCourse() : !isFr ? [
       [0, 'Brand new', 'Start at lesson 1'],
       [lvl1, 'I know the basics', `Skip level 1 (${lvl1} lessons)`],
     ] : [

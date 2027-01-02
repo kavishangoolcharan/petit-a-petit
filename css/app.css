@@ -336,6 +336,7 @@ textarea.type-in { resize: vertical; line-height: 1.5; }
 .done h2 { font-size: 2.4rem; font-weight: 500; margin-bottom: 10px; }
 .big-score { font-size: 2.6rem !important; color: var(--ink); }
 .done-links { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; margin-top: 16px; }
+.skip-here { margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--line); }
 
 /* ---- watch -------------------------------------------------------------------- */
 .seg { display: flex; padding: 4px; border-radius: 12px; background: var(--rule-soft); margin-bottom: 8px; }

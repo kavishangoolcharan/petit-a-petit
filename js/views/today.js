@@ -40,7 +40,9 @@ export function todayView(root) {
   const cardsDone = cardsLeft === 0 && (log.rev || log.newR);
   // Suggest a scene you're ready for, and a drill that's open.
   const ready = SCENES.filter((s) => { const a = sceneAfter(s.id); return !a || isDone(a.id); });
-  const nextScene = ready.find((s) => !state.scenes[s.id]);
+  // After skipping ahead, start with scenes at your own level rather than the first one.
+  const unseen = ready.filter((s) => !state.scenes[s.id]);
+  const nextScene = unseen.find((s) => !state.lessons[sceneAfter(s.id)?.id]?.skipped) || unseen[unseen.length - 1];
   const sceneDone = (log.scenes || 0) > 0;
   const openSug = SUGGEST.filter(([id]) => !drillLock(id));
   const sug = openSug.length ? openSug[dayIndex % openSug.length] : null;

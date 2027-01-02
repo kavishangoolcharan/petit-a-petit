@@ -4,7 +4,7 @@ import { h, icon, header, frText, frWord, sheet, shuffle, checkAnswer, accentBar
 import { LESSONS, LEVELS, DRILL_UNLOCK, TENSE_UNLOCK, TENSES } from '../pack.js';
 import { isFr, NAME, T, HTML_LANG, LANG } from '../lang.js';
 import { say, stopSpeaking, slowRate, recordingFor } from '../speech.js';
-import { isDone, isOpen, openEarly, completeLesson, lessonNumber, doneCount, lessonWords, lessonById } from '../progress.js';
+import { isDone, isOpen, openEarly, skipLessons, completeLesson, lessonNumber, doneCount, lessonWords, lessonById } from '../progress.js';
 import { DRILLS } from './practice.js';
 
 // ---- the list ------------------------------------------------------------------
@@ -46,12 +46,16 @@ const lockIcon = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" st
 function lockedSheet(L) {
   const i = LESSONS.indexOf(L);
   const prev = LESSONS[i - 1];
+  const gap = LESSONS.slice(0, i).filter((l) => !isDone(l.id)).length;
   const close = sheet(h('div', null,
     h('h3', null, `Lesson ${i + 1}: ${L.fr}`),
     h('p', null, `This lesson builds on lesson ${i}, « ${prev.fr} ». Finishing that one first will make this much easier.`),
     h('div', { class: 'done-links' },
       h('a', { class: 'btn primary', href: `#/learn/${nextOpen().id}`, onclick: () => close() }, 'Go to my next lesson'),
-      h('button', { class: 'btn ghost', onclick: () => { openEarly(L.id); close(); location.hash = `#/learn/${L.id}`; } }, 'Open it anyway'))));
+      h('button', { class: 'btn ghost', onclick: () => { openEarly(L.id); close(); location.hash = `#/learn/${L.id}`; } }, 'Open it anyway')),
+    gap > 1 ? h('div', { class: 'skip-here' },
+      h('p', { class: 'small muted' }, `Already know this material? You can mark the ${gap} lessons before this one as known. They stay open to review, and their words come back for a quick check over the next month.`),
+      h('button', { class: 'btn ghost block', onclick: () => { skipLessons(i); close(); location.hash = `#/learn/${L.id}`; } }, `Skip ahead to lesson ${i + 1}`)) : null));
 }
 const nextOpen = () => LESSONS.find((l) => !isDone(l.id)) || LESSONS[0];
 

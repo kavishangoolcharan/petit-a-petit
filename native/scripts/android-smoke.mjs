@@ -107,6 +107,13 @@ r = await evaluate('document.querySelector(".big-btn").click(); await new Promis
 check('Switching to Japanese opens its first lesson', r.value?.hash === '#/learn/hello' && r.value?.rom > 0, JSON.stringify(r.value || r.error).slice(0, 160));
 await shot('5-japanese');
 
+// Norwegian runs to C1: start at the advanced level, then open an advanced text.
+await evaluate('localStorage.setItem("petit-a-petit.lang", "no"); location.hash = ""; setTimeout(() => location.reload(), 50); return true;');
+await sleep(5000);
+r = await evaluate('const wait = (ms) => new Promise((res) => setTimeout(res, ms)); [...document.querySelectorAll(".ob-opt")].find((b) => b.textContent.startsWith("Advanced")).click(); document.querySelector(".big-btn").click(); await wait(1500); const done = document.querySelector(".course-progress").innerText.trim(); location.hash = "#/read/hastverk"; await wait(1200); return { done, text: document.querySelectorAll(".rd-s").length, questions: !!document.querySelector(".quiz .opt") };');
+check('Norwegian can start at the advanced level and opens a C1 text', /^44/.test(r.value?.done) && r.value?.text > 10 && r.value?.questions, JSON.stringify(r.value || r.error).slice(0, 160));
+await shot('6-norwegian');
+
 const errors = consoleLines.filter((l, i) => /^(error|EXCEPTION)/.test(l) && !/^startGroupCollapsed: %cresult/.test(consoleLines[i - 1] || ''));
 check('No JavaScript errors', errors.length === 0, errors.slice(0, 5).join(' | '));
 writeFileSync(join(out, 'console.txt'), consoleLines.join('\n'));
