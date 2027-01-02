@@ -35,8 +35,10 @@ const CHOICE = 'petit-a-petit.lang';
 const read = (k) => { try { return localStorage.getItem(k); } catch { return null; } };
 export const storageKey = (code) => (code === 'fr' ? 'petit-a-petit.v1' : `petit-a-petit.v1.${code}`);
 
-// Anyone who used the app before it had other languages is learning French.
-const chosen = read(CHOICE) || (read(storageKey('fr')) ? 'fr' : null);
+// Anyone who started before the app had other languages is learning French. Saved data alone isn't
+// enough: the Android update check saves something even before a language is picked.
+const startedFrench = () => { try { return !!JSON.parse(read(storageKey('fr')))?.onboarded; } catch { return false; } };
+const chosen = read(CHOICE) || (startedFrench() ? 'fr' : null);
 export const hasChosen = !!chosen;
 export const LANG = LANGS.find((l) => l.code === chosen) || LANGS[0];
 export const isFr = LANG.code === 'fr';
